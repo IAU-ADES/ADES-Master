@@ -1,0 +1,127 @@
+{
+    "ades": {
+        "@version": "2017",
+        "obsBlock": {
+            "obsContext": {
+                "observatory": {
+                    "mpcCode": "I52",
+                    "name": "Catalina Sky Survey"
+                },
+                "submitter": {
+                    "name": "E. J. Christensen"
+                },
+                "observers": {
+                    "name": "D. Rankin"
+                },
+                "measurers": {
+                    "name": [
+                        "E. C. Beshore",
+                        "D. Fay",
+                        "J. B. Fazekas",
+                        "D. C. Fuls",
+                        "A. R. Gibbs",
+                        "A. D. Grauer",
+                        "H. Groeller",
+                        "J. K. Hogan",
+                        "R. A. Kowalski",
+                        "S. M. Larson",
+                        "G. J. Leonard",
+                        "D. Rankin",
+                        "R. L. Seaman",
+                        "F. C. Shelly",
+                        "K. W. Wierzchos"
+                    ]
+                },
+                "telescope": {
+                    "design": "prime focus",
+                    "aperture": "1.0",
+                    "detector": "CCD"
+                }
+            },
+            "obsData": {
+                "optical": [
+                    {
+                        "trkSub": "gb00680",
+                        "mode": "CCD",
+                        "stn": "I52",
+                        "obsTime": "2024-01-18T06:35:50.566Z",
+                        "ra": "110.058540",
+                        "dec": "57.983890",
+                        "rmsRA": "0.253",
+                        "rmsDec": "0.242",
+                        "rmsCorr": "0.0",
+                        "astCat": "Gaia2",
+                        "mag": "20.04",
+                        "rmsMag": "0.348",
+                        "band": "G",
+                        "photCat": "Gaia2",
+                        "logSNR": "0.732",
+                        "rmsFit": "0.085",
+                        "nStars": "2174",
+                        "notes": "Km"
+                    },
+                    {
+                        "trkSub": "gb00680",
+                        "mode": "CCD",
+                        "stn": "I52",
+                        "obsTime": "2024-01-18T06:36:41.708Z",
+                        "ra": "110.064630",
+                        "dec": "57.982150",
+                        "rmsRA": "0.284",
+                        "rmsDec": "0.281",
+                        "rmsCorr": "0.0007",
+                        "astCat": "Gaia2",
+                        "mag": "20.56",
+                        "rmsMag": "0.412",
+                        "band": "G",
+                        "photCat": "Gaia2",
+                        "logSNR": "0.518",
+                        "rmsFit": "0.087",
+                        "nStars": "2185",
+                        "notes": "Km"
+                    },
+                    {
+                        "trkSub": "gb00680",
+                        "mode": "CCD",
+                        "stn": "I52",
+                        "obsTime": "2024-01-18T06:37:31.956Z",
+                        "ra": "110.070915",
+                        "dec": "57.980340",
+                        "rmsRA": "0.478",
+                        "rmsDec": "0.462",
+                        "rmsCorr": "0.0",
+                        "astCat": "Gaia2",
+                        "mag": "20.40",
+                        "rmsMag": "0.427",
+                        "band": "G",
+                        "photCat": "Gaia2",
+                        "logSNR": "0.492",
+                        "rmsFit": "0.088",
+                        "nStars": "2227",
+                        "notes": "Km"
+                    },
+                    {
+                        "trkSub": "gb00680",
+                        "mode": "CCD",
+                        "stn": "I52",
+                        "obsTime": "2024-01-18T06:38:23.323Z",
+                        "ra": "110.077155",
+                        "dec": "57.978430",
+                        "rmsRA": "0.415",
+                        "rmsDec": "0.400",
+                        "rmsCorr": "0.0",
+                        "astCat": "Gaia2",
+                        "mag": "20.60",
+                        "rmsMag": "0.477",
+                        "band": "G",
+                        "photCat": "Gaia2",
+                        "logSNR": "0.460",
+                        "rmsFit": "0.089",
+                        "nStars": "2108",
+                        "notes": "Km"
+                    }
+                ]
+            }
+        }
+    }
+}
