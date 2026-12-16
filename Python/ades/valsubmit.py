@@ -19,8 +19,7 @@ import sys
 import argparse
 
 from ades import adesutility
-from ades.valutility import validate_xslt, validate_xml_declaration
-import io
+from ades.valutility import run_validator
 from ades import convertutility
 
 #
@@ -35,7 +34,17 @@ from ades import convertutility
 # adesmaster.xml is the master xml file describing the format
 #
 
-def valsubmit(xmlfile, all_errors=False):
+def valsubmit(xmlfile, all_errors=False, report=True):
+  """ valsubmit(xmlfile, all_errors=False, report=True)
+
+      Validates xmlfile against the submit schema and returns a
+      valutility.ValidationResult (result.ok, result.errors).
+
+      With report=True (the default) the result is also printed and
+      written to valsubmit.file in the current directory, reporting
+      only the first error unless all_errors is True.  Pass
+      report=False to get the result alone.
+  """
   #
   # Six xsd schemas are built, in pairs designed to be favored
   # for machine reading and human reading.  Both items in a pair
@@ -47,16 +56,10 @@ def valsubmit(xmlfile, all_errors=False):
   #
   #
   #
-  # read in file to be validataed
+  # the schema is built on first use and cached
   #
-  
-  candidate = adesutility.readXML(xmlfile)
-  #
-  # validate against submit schemaxslt files
-  # 
-  with open("valsubmit.file",'w') as out:
-    validate_xml_declaration(xmlfile, out)
-    validate_xslt("submit", adesutility.schemaxslts['submit'], candidate, out, all_errors)
+  schemas = {"submit": adesutility.getSchemaViaXSLT(adesutility.schemaxslts['submit'])}
+  return run_validator(xmlfile, schemas, "valsubmit.file" if report else None, all_errors)
   
 def main():
   # construct argument parser for a validation tool (input only)

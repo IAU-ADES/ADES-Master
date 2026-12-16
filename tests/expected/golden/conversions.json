@@ -79,7 +79,7 @@
     "returncode": 0
   },
   "psvtoxml/bad/bom.psv": {
-    "error": "first line of PSV must specify version, e.g., '#version=2017'",
+    "error": "line 1: first line of PSV must specify version, e.g., '#version=2017'",
     "output_written": false,
     "returncode": 255
   },
@@ -87,20 +87,20 @@
     "returncode": 0
   },
   "psvtoxml/bad/empty.psv": {
-    "error": "NameError: name 'stack' is not defined",
+    "error": "PSV file is empty; first line of PSV must specify version, e.g., '#version=2017'",
     "output_written": false,
-    "returncode": 1
+    "returncode": 255
   },
   "psvtoxml/bad/too_many_fields.psv": {
-    "error": "NameError: name 'lineNumber' is not defined",
+    "error": "line 20: Record Mismatch: 24 fields expected  but 25 fields found",
     "output_written": false,
-    "returncode": 1
+    "returncode": 255
   },
   "psvtoxml/bad/truncated.psv": {
     "returncode": 0
   },
   "psvtoxml/fail_headers.psv": {
-    "error": "No matching header type; unrecognized header field(s): obsCoord, xObs, yObs, zObs",
+    "error": "line 18: No matching header type; unrecognized header field(s): obsCoord, xObs, yObs, zObs",
     "output_written": false,
     "returncode": 255
   },

@@ -61,6 +61,8 @@ from ades.xmlutility import ElementStack
 
 
 from collections import OrderedDict  # to do list duplicate removal
+import functools
+import threading
 
 import io # io.open works in python 2 and 3 the same way
 import os
@@ -129,8 +131,7 @@ def makeADESElement(tag, elements):
 
        Each element in elements must have a unique tag.
    """
-   global allowedElementDict
-   global requiredElementDict
+   (allowedElementDict, requiredElementDict, psvFormatDict) = getAdesTables()
    #
    # make a dictionary indexed by element tags in elements 
    #
@@ -168,8 +169,10 @@ def makeADESElement(tag, elements):
 #-------------------------------------------------------------------
 # ADES table utilities
 #
-#   readAdesTables() is called as part of import.  
-#   getAdesTables() returns the generated tables
+#   getAdesTables() returns the tables, reading them from
+#   adesmaster.xml with readAdesTables() on first use.
+#   The module attributes allowedElementDict, requiredElementDict
+#   and psvFormatDict are loaded the same way.
 #
 #-------------------------------------------------------------------
 
@@ -183,7 +186,8 @@ def readAdesTables():
                           for extracting this information
 
        Return Value:
-          a tuple (allowedElementDict, requiredElementDict, psvFormatDict)
+          a tuple (allowedElementDict, requiredElementDict, psvFormatDict),
+          also stored in the module attributes of the same names
 
           allowedElementDict: a dictionary whose keys are all the
                  elements in adesmaster and whose values
@@ -330,16 +334,58 @@ def readAdesTables():
    #for item in requiredElementDict:
    #  print ( item, ': ', requiredElementDict[item])
 
+   return (allowedElementDict, requiredElementDict, psvFormatDict)
+
+
+_tablesLock = threading.Lock()
+_tables = None
 
 def getAdesTables():
    """ getAdesTables()
-       returns the tables initialized by readAdesTables on import
+       returns (allowedElementDict, requiredElementDict, psvFormatDict),
+       reading them from adesmaster.xml on the first call
    """
-   global allowedElementDict
-   global requiredElementDict
-   global psvFormatDict
+   global _tables
+   if _tables is None:
+      with _tablesLock:
+         if _tables is None:
+            _tables = readAdesTables()
+   return _tables
 
-   return (allowedElementDict, requiredElementDict, psvFormatDict)
+
+def __getattr__(name):
+   """ loads the ADES tables when one of them is first used as a module
+       attribute, e.g. adesutility.allowedElementDict
+   """
+   tables = ('allowedElementDict', 'requiredElementDict', 'psvFormatDict')
+   if name in tables:
+      return getAdesTables()[tables.index(name)]
+   raise AttributeError("module " + repr(__name__) + " has no attribute " + repr(name))
+
+
+@functools.lru_cache(maxsize=None)
+def getSchemaViaXSLT(schemaxslt, master=adesmaster):
+   """ getSchemaViaXSLT(schemaxslt, master=adesmaster)
+
+       Returns the XSD schema that the XSLT file schemaxslt builds from
+       the ADES master file master.  It is built once per process for
+       each pair of paths, and reused.
+
+       lxml keeps the errors of a schema's last validation in its
+       error_log, so a schema returned here must not be used for
+       validation in two threads at once.
+   """
+   return XMLtoSchemaViaXSLT(readXML(master), readXML(schemaxslt))
+
+
+@functools.lru_cache(maxsize=None)
+def getSchema(schemafile):
+   """ getSchema(schemafile)
+
+       Returns the XSD schema read from schemafile, built once per
+       process and reused; see getSchemaViaXSLT about threads.
+   """
+   return XMLtoSchema(readXML(schemafile))
 
 #
 # PSV formatting routine
@@ -442,8 +488,4 @@ def applyPaddingAndJustification(s, l, jtype, dpos=0):
 
    else:
       raise RuntimeError ("Illegal justification string " + jtype)
-
-#
-# initialize by reading tables
-#
-readAdesTables();  
+  

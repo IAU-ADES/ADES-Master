@@ -1,11 +1,10 @@
 """Behaviour of the package when it is used as a library (issue #103).
 
 These tests call the converters and validators in-process, repeatedly and
-with bad input.  Tests marked xfail document a known hazard; they are
-strict, so fixing the hazard makes them fail until the marker is removed.
+with bad input: the package must not keep state between calls, end the
+caller's process, or print and write files when asked not to.
 """
 
-import importlib
 import subprocess
 import sys
 from xml.parsers.expat import ExpatError
@@ -15,6 +14,7 @@ from lxml.etree import XMLSyntaxError
 
 from ades import jsontoxml, mpc80coltoxml, psvtoxml, xmltojson, xmltompc80col, xmltopsv
 from ades import valall, valgeneral, valsubmit
+from ades import AdesError
 from golden_cases import (
     BAD_DIR,
     GOLDEN_DIR,
@@ -28,15 +28,8 @@ from golden_cases import (
 )
 
 
-@pytest.fixture(autouse=True)
-def reset_psvtoxml():
-    """A failed psvtoxml call leaves its module state broken for later tests"""
-    yield
-    importlib.reload(psvtoxml)
-
-
 def _xmltompc80col(i, o):
-    return xmltompc80col.xmltompc80col(i, o)
+    return xmltompc80col.xmltompc80col(i, mpcfile=o)
 
 
 def _assert_golden(module, input_name, output):
@@ -53,10 +46,6 @@ CONVERTERS = [
         "psvtoxml",
         ["2023MQ5.psv", "319.psv", "2023MQ5.psv"],
         id="psvtoxml",
-        marks=pytest.mark.xfail(
-            raises=SystemExit, strict=True,
-            reason="parser state is module-global; the second call exits the process",
-        ),
     ),
     pytest.param(
         xmltopsv.xmltopsv, "xmltopsv", ["obs_v2022.xml", "319.xml", "obs_v2022.xml"],
@@ -78,10 +67,6 @@ CONVERTERS = [
         "xmltompc80col",
         ["obs_v2022.xml", "319.xml", "obs_v2022.xml"],
         id="xmltompc80col",
-        marks=pytest.mark.xfail(
-            raises=NameError, strict=True,
-            reason="writes to a module global only main() sets; no output argument",
-        ),
     ),
 ]
 
@@ -102,11 +87,8 @@ VALID_INVALID_VALID = [
         "psvtoxml",
         "2023MQ5.psv",
         INPUT_DIR / "fail_headers.psv",
-        RuntimeError,
+        AdesError,
         id="psvtoxml",
-        marks=pytest.mark.xfail(
-            raises=SystemExit, strict=True, reason="psvtoxml calls exit() on bad input"
-        ),
     ),
     pytest.param(
         xmltopsv.xmltopsv, "xmltopsv", "obs_v2022.xml", BAD_DIR / "empty.xml",
@@ -146,10 +128,31 @@ def test_validator_repeatedly_in_one_process(validate, tmp_path, monkeypatch):
         assert _normalise_report(report) == goldens[case_id]["file"], case_id
 
 
-@pytest.mark.xfail(raises=SystemExit, strict=True, reason="psvtoxml calls exit() on bad input")
 def test_psvtoxml_bad_input_raises(tmp_path):
-    with pytest.raises(RuntimeError):
+    """Bad input raises AdesError, which names the line, instead of exiting"""
+    with pytest.raises(AdesError) as raised:
         psvtoxml.psvtoxml(str(INPUT_DIR / "fail_headers.psv"), str(tmp_path / "out.xml"))
+    assert raised.value.line == 18
+    assert "unrecognized header field(s): obsCoord" in raised.value.message
+    # a caller catching RuntimeError, as before AdesError, still catches it
+    assert isinstance(raised.value, RuntimeError)
+    # and the next call is unaffected by the failure
+    psvtoxml.psvtoxml(str(INPUT_DIR / "2023MQ5.psv"), str(tmp_path / "out.xml"))
+
+
+@pytest.mark.parametrize(
+    "name, line, message",
+    [
+        ("empty.psv", None, "PSV file is empty"),
+        ("bom.psv", 1, "first line of PSV must specify version"),
+        ("too_many_fields.psv", 20, "Record Mismatch: 24 fields expected  but 25 fields found"),
+    ],
+)
+def test_psvtoxml_bad_input_error(name, line, message, tmp_path):
+    with pytest.raises(AdesError) as raised:
+        psvtoxml.psvtoxml(str(BAD_DIR / name), str(tmp_path / "out.xml"))
+    assert raised.value.line == line
+    assert message in raised.value.message
 
 
 def _psvtoxml_cli(name, tmp_path):
@@ -181,10 +184,6 @@ def test_psvtoxml_truncated_row_is_accepted(tmp_path):
     assert result.returncode == 0
 
 
-@pytest.mark.xfail(
-    raises=AssertionError, strict=True,
-    reason="psvtoxml crashes with a NameError traceback on these files",
-)
 @pytest.mark.parametrize("name", ["empty.psv", "too_many_fields.psv"])
 def test_psvtoxml_bad_input_reports_a_message(name, tmp_path):
     result = _psvtoxml_cli(name, tmp_path)
@@ -192,11 +191,81 @@ def test_psvtoxml_bad_input_reports_a_message(name, tmp_path):
     assert "Traceback" not in result.stderr, result.stderr
 
 
-@pytest.mark.xfail(raises=AssertionError, strict=True,
-                   reason="psvtoxml drops the last character of a last line without a newline")
 def test_psvtoxml_keeps_the_last_character_without_a_final_newline(tmp_path):
+    """It used to drop the last character of a last line without a newline"""
     source = INPUT_DIR / "no_final_newline.psv"
     assert not source.read_bytes().endswith(b"\n")
     psvtoxml.psvtoxml(str(source), str(tmp_path / "out.xml"))
     assert b"<remarks>StarUncert 0.00030, 0.00021; Fit e5;</remarks>" \
         in (tmp_path / "out.xml").read_bytes()
+
+
+# ----------------------------------------------------------------------
+# validators return their findings
+
+
+@pytest.mark.parametrize(
+    "validate, schemas",
+    [
+        (valsubmit.valsubmit, ["submit"]),
+        (valgeneral.valgeneral, ["general"]),
+        (valall.valall, ["submit", "submithuman", "general", "generalhuman"]),
+    ],
+)
+def test_validator_returns_result_without_side_effects(
+    validate, schemas, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)
+
+    good = validate(str(INPUT_DIR / "obs_v2022.xml"), report=False)
+    assert good.ok
+    assert good.has_xml_declaration
+    assert list(good.schemas) == schemas
+    assert good.errors == []
+
+    bad = validate(str(BAD_DIR / "obs_multiple_errors.xml"), report=False)
+    assert not bad.ok
+    lines = sorted({error.line for _, error in bad.errors})
+    assert lines == [47, 61]
+    assert any("999.589699" in error.message for _, error in bad.errors)
+    assert any("'abc'" in error.message for _, error in bad.errors)
+
+    assert list(tmp_path.iterdir()) == []
+    assert capsys.readouterr().out == ""
+
+
+def test_validator_report_still_written_by_default(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    result = valgeneral.valgeneral(str(BAD_DIR / "obs_multiple_errors.xml"))
+    assert not result.ok
+    assert (tmp_path / "valgeneral.file").read_text().startswith("general has failed")
+    assert "general has failed" in capsys.readouterr().out
+
+
+def test_validate_with_schema_file(tmp_path, monkeypatch):
+    from ades import validate
+
+    monkeypatch.chdir(tmp_path)
+    schemafile = str(TESTS_DIR.parent / "xsd" / "general.xsd")
+    result = validate.validate(schemafile, str(BAD_DIR / "unknown_record.xml"), report=False)
+    assert not result.ok
+    assert [error.line for _, error in result.errors] == [42]
+    assert list(result.schemas) == [schemafile]
+
+
+def test_schemas_are_built_once():
+    from ades import adesutility
+
+    xslt = adesutility.schemaxslts["submit"]
+    assert adesutility.getSchemaViaXSLT(xslt) is adesutility.getSchemaViaXSLT(xslt)
+
+
+def test_tables_load_on_first_use():
+    code = (
+        "import ades.adesutility as a, ades.psvtoxml, ades.valsubmit\n"
+        "assert a._tables is None\n"
+        "assert 'optical' in a.allowedElementDict\n"
+        "assert a.getAdesTables()[0] is a.allowedElementDict\n"
+        "assert 'optical' in ades.psvtoxml.allowedElementDict\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
