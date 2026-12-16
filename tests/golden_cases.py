@@ -86,7 +86,8 @@ def run_conversion(module, input_path, options, output_path):
         text=True,
         cwd=str(TESTS_DIR),
     )
-    outcome = {"returncode": completed.returncode}
+    # exit(-1) is 255 on POSIX but 4294967295 on Windows
+    outcome = {"returncode": completed.returncode & 0xFF}
     if completed.returncode != 0:
         error = _last_line(completed.stderr) or _last_line(completed.stdout)
         outcome["error"] = error and _strip_paths(error)
@@ -132,11 +133,16 @@ def validation_cases():
     return cases
 
 
+GENERAL_XSD = TESTS_DIR.parent / "xsd" / "general.xsd"
+
+
 def _strip_paths(text):
-    """Replace absolute input paths by portable relative ones"""
+    """Replace absolute paths by portable relative ones"""
+    text = text.replace(str(GENERAL_XSD), "xsd/general.xsd")
     for directory, name in ((BAD_DIR, "input/bad/"), (INPUT_DIR, "input/")):
         text = text.replace(str(directory) + os.sep, name)
-    return text
+    # lxml names a file by its path, or on Windows by a file: URL
+    return re.sub(r"\((?:file:)?[^()]*?([^/\\()]+), line", r"(\1, line", text)
 
 
 def _normalise_report(text):
@@ -171,9 +177,7 @@ def run_validation(validator, input_path, all_errors, workdir):
         "valsubmit": lambda: valsubmit.valsubmit(str(input_path), all_errors),
         "valgeneral": lambda: valgeneral.valgeneral(str(input_path), all_errors),
         "valall": lambda: valall.valall(str(input_path), all_errors),
-        "validate": lambda: validate.validate(
-            str(TESTS_DIR.parent / "xsd" / "general.xsd"), str(input_path), all_errors
-        ),
+        "validate": lambda: validate.validate(str(GENERAL_XSD), str(input_path), all_errors),
     }
     report_file = Path(workdir) / (validator + ".file")
     if report_file.exists():

@@ -39,7 +39,8 @@ def test_conversion(case_id, module, path, options, tmp_path):
     outcome = run_conversion(module, path, options, output)
     assert outcome == CONVERSIONS[case_id]
     if outcome["returncode"] == 0:
-        expected = (GOLDEN_DIR / golden_output_name(case_id)).read_bytes()
+        # read_output folds line endings: git may check goldens out with CRLF
+        expected = read_output(GOLDEN_DIR / golden_output_name(case_id))
         assert read_output(output) == expected
 
 
