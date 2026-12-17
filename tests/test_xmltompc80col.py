@@ -9,6 +9,8 @@ import subprocess
 from tempfile import NamedTemporaryFile
 import pytest
 
+from script_runner import script
+
 
 def _test_doesnt_crash(inpath):
     # To be Windows-friendly, we have to close the file before launching the
@@ -18,7 +20,7 @@ def _test_doesnt_crash(inpath):
         pass
 
     subprocess.run(
-        ["xmltompc80col.py", inpath, f_output_temp.name],
+        [script("xmltompc80col.py"), inpath, f_output_temp.name],
         shell=False,
         check=True,
     )
@@ -36,7 +38,7 @@ def _test_output_is_expected(inpath, exppath):
         pass
 
     subprocess.run(
-        ["xmltompc80col.py", inpath, f_output_temp.name],
+        [script("xmltompc80col.py"), inpath, f_output_temp.name],
         shell=False,
         check=True,
     )
