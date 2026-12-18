@@ -1,3 +1,20 @@
+18-Dec-2026 - Added obs80 output in memory
+       # doc.to_obs80() returns the text xmltompc80col writes (header=False is
+       #   --noHeader, low_precision=True is --lowPrec); record.obs80_lines() gives
+       #   one record's lines.  ades.AdesError, with the line, for a record obs80
+       #   cannot hold (offset, residuals, a designation it cannot pack...)
+       # ades.obs80writer.opticalLines(fields) and radarLines(fields) make the lines
+       #   of a record held in a dict, such as a row from a database
+       # xmltompc80col is now a wrapper around ades.obs80writer.Obs80Writer, which
+       #   keeps its state in the writer: conversions run in parallel threads, no
+       #   longer one at a time.  printOpticalLine() and printRadarLine() remain
+       # Fixed in xmltompc80col: a radar line's ref is packed, as in optical lines,
+       #   rather than written as given, which pushed the receiver out of its
+       #   columns; a roving observer's altitude (pos3) is rounded to whole metres
+       #   rather than overflowing its 5 columns, and one that does not fit is an
+       #   error; a radar com other than 0 or 1 is a clear error, not a crash
+       # See doc/python-api.md
+
 17-Dec-2026 - Added writing in memory (issue #103, step 5)
        # doc.to_xml() and doc.to_psv() return the text psvtoxml and xmltopsv
        #   write.  to_psv() loses nothing silently: ades.AdesError, with the line,

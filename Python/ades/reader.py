@@ -309,6 +309,34 @@ class Record:
 
         return self._convert(name, None, "not an ADES time", parse_time)
 
+    def obs80_lines(self, low_precision: bool = False) -> List[str]:
+        """The MPC 80-column (obs80) lines of this record, as xmltompc80col writes them.
+
+        One line, or two for a radar record, and for an optical record from
+        a roving observer or a satellite (sys WGS84, ICRF_AU or ICRF_KM).
+        obs80 holds only some of ADES, so the lines leave out the fields it
+        has no column for.  low_precision=True is xmltompc80col --lowPrec.
+
+        Raises AdesError, with the record's line, for an offset or residual
+        record, which obs80 has no format for, for a record missing a field
+        obs80 needs, and for a value obs80 cannot hold.
+        """
+        from ades import obs80writer
+
+        fields = {name: value.strip() for name, value in self.fields.items() if value.strip()}
+        try:
+            if self.type in ("optical", "occultation"):
+                p = _obs80_precisions(low_precision)
+                return obs80writer.opticalLines(fields, p["precTime"], p["precRA"], p["precDec"])
+            if self.type == "radar":
+                return obs80writer.radarLines(fields)
+            raise RuntimeError("obs80 has no format for <{}> records".format(self.type))
+        except KeyError as e:
+            raise AdesError("cannot write obs80: " + obs80writer._missing(self.type, fields, e),
+                            line=self.source.line) from e
+        except (RuntimeError, ValueError, IndexError, TypeError) as e:
+            raise AdesError("cannot write obs80: " + str(e), line=self.source.line) from e
+
     def __repr__(self) -> str:
         return "<Record {} at {}>".format(self.type, self.source)
 
@@ -492,8 +520,45 @@ class AdesDocument:
                             line=self._line(element) if element is not None else None) from e
         return "\n".join(lines) + "\n"
 
+    def to_obs80(self, header: bool = True, low_precision: bool = False) -> str:
+        """The document as MPC 80-column (obs80) lines, as xmltompc80col writes them.
+
+        obs80 holds only some of ADES, so the lines leave out the fields it
+        has no column for.  header=False leaves out the COD, CON, OBS, MEA,
+        TEL and COM lines made from each obsContext (xmltompc80col
+        --noHeader).  low_precision=True writes the time, ra and dec of
+        records that give no precTime, precRA or precDec to lower
+        precision (xmltompc80col --lowPrec).
+
+        Raises AdesError, with the line of the record concerned, for a
+        record obs80 cannot hold: an offset or residual record, which
+        xmltompc80col reports on standard output and leaves out; a record
+        missing a field obs80 needs; or a value it cannot write, such as a
+        designation it cannot pack.  record.obs80_lines() gives the lines
+        of one record.
+        """
+        from ades.obs80writer import Obs80Writer
+
+        writer = Obs80Writer(strict=True, header=header, **_obs80_precisions(low_precision))
+        lines: List[str] = []
+        try:
+            writer.write(self.tree.getroot(), lines.append)
+        except RuntimeError as e:
+            element = writer.element
+            raise AdesError("cannot write obs80: " + str(e),
+                            line=self._line(element) if element is not None else None) from e
+        return "\n".join(lines) + "\n" if lines else ""
+
     def __repr__(self) -> str:
         return "<AdesDocument {} version={!r}>".format(self.format, self.version)
+
+
+def _obs80_precisions(low_precision: bool) -> Dict[str, str]:
+    from ades import obs80writer as w
+
+    if low_precision:
+        return {"precTime": w.LOW_PREC_TIME, "precRA": w.LOW_PREC_RA, "precDec": w.LOW_PREC_DEC}
+    return {"precTime": w.PREC_TIME, "precRA": w.PREC_RA, "precDec": w.PREC_DEC}
 
 
 def read(

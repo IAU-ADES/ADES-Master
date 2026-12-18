@@ -2,7 +2,7 @@
 
 `iau-ades` reads ADES XML and PSV into memory with `ades.read()`,
 validates it with `ades.validate_document()`, and writes it as text with
-`doc.to_xml()` and `doc.to_psv()`. It is the same code the command-line
+`doc.to_xml()`, `doc.to_psv()` and `doc.to_obs80()`. It is the same code the command-line
 converters and validators use, so every tool that reads, validates or
 writes ADES this way does it the same way.
 
@@ -413,6 +413,67 @@ compares them.
 Writing 100,000 observations takes about 1 second as PSV and 0.1 seconds
 as XML.
 
+### MPC 80-column format (obs80)
+
+```python
+doc.to_obs80()                    # the text xmltompc80col writes
+doc.to_obs80(header=False)        # without COD, CON, OBS... (--noHeader)
+doc.to_obs80(low_precision=True)  # xmltompc80col --lowPrec
+record.obs80_lines()              # the lines of one record, a list
+```
+
+obs80 holds only part of ADES: the lines leave out every field it has no
+column for, so this is the one writer that loses data by design. For
+every file `xmltompc80col` can convert, `to_obs80()` writes the same
+text. `record.obs80_lines()` gives one line, or two: a radar record
+always has two, and an optical record has a second line for the position
+of a roving observer (`sys` `WGS84`) or a satellite (`ICRF_AU`,
+`ICRF_KM`).
+
+Both raise `AdesError`, with the line of the record concerned, for:
+
+- a record type obs80 has no format for: `offset`, and the stand-alone
+  residuals (`xmltompc80col` reports these on standard output and leaves
+  them out);
+- a record missing a field obs80 needs, such as `astCat`;
+- a value obs80 cannot hold or has no code for, such as a designation it
+  cannot pack (a `trkSub` of 9 characters) or an unknown `mode`.
+
+For an 8-character `trkSub`, `packUtil` prints a warning to standard
+error and drops the first character, as `xmltompc80col` does.
+
+**From fields in a dict.** A program that holds the fields of an
+observation, not an ADES document (from a database, say), can make its
+lines with `ades.obs80writer`:
+
+```python
+from ades import obs80writer
+
+fields = {"permID": "433", "mode": "CCD", "stn": "568",
+          "obsTime": "2024-01-02T03:04:05.6Z", "ra": "123.456789",
+          "dec": "-12.345678", "astCat": "Gaia2", "mag": "15.2", "band": "G"}
+obs80writer.opticalLines(fields)  # also for occultation records
+obs80writer.radarLines(fields)
+obs80writer.opticalLines(fields, obs80writer.LOW_PREC_TIME,
+                         obs80writer.LOW_PREC_RA, obs80writer.LOW_PREC_DEC)
+```
+
+They return a list of lines and raise `RuntimeError` for a value obs80
+cannot hold, and `KeyError` for a missing field obs80 needs.
+`xmltompc80col.printOpticalLine()` and `printRadarLine()` still print the
+same lines to `xmltompc80col.encodedout`.
+
+Two lines were wrong in `xmltompc80col` and are fixed, in the command
+too:
+
+- **Radar `ref`**: written as given (`MPC 12345`), which pushed the
+  receiver out of its columns; it is now packed (`12345`), as in optical
+  lines.
+- **Roving observer altitude** (`pos3`, `sys` `WGS84`): written as given,
+  so `2100.5` took more than its 5 columns. It is now rounded to whole
+  metres (`2101`); an altitude that does not fit in 5 columns raises an
+  error.
+
 ### Changing a document
 
 Change a document by changing its tree with lxml, through
@@ -467,10 +528,17 @@ few places the API is stricter or more forgiving:
 | A text field with several ".", such as a `ref` of `Ann. Dearborn Obs. 4, 11, 9` | written | refused |
 | XML comments between elements | left out | fails |
 
+| Input | `doc.to_obs80()` | `xmltompc80col` |
+|---|---|---|
+| An `offset` or stand-alone residual record | refused | reported on standard output, left out |
+| A record missing a field obs80 needs | `AdesError` naming the field and the record's line | `KeyError` |
+| A comment inside a value | written whole | cut at the comment |
+| An `obsBlock` with no records, after one with records | the earlier records written once | written again |
+
 ## Threads and large files
 
 Separate calls of `ades.read()`, `ades.validate_document()`,
-`to_xml()` and `to_psv()` may run in parallel threads: each thread
+`to_xml()`, `to_psv()` and `to_obs80()` may run in parallel threads: each thread
 validates with its own copy of the schemas, and writing keeps its state in
 the call. A document should be used by one thread at a time.
 
