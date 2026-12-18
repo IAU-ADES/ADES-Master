@@ -13,8 +13,11 @@ from collections import namedtuple
 from ades import adesutility
 
 
-SchemaError = namedtuple("SchemaError", ["line", "message"])
-SchemaError.__doc__ = """One schema error: the line of the XML file, and lxml's message"""
+SchemaError = namedtuple("SchemaError", ["line", "message", "path", "type"],
+                         defaults=(None, None))
+SchemaError.__doc__ = """One schema error: the line of the XML file, lxml's message,
+the path of the element in the tree (/ades/obsBlock/obsData/optical[3]/ra),
+and libxml2's name for the error (SCHEMAV_CVC_PATTERN_VALID)"""
 
 
 class SchemaResult(namedtuple("SchemaResult", ["name", "ok", "errors"])):
@@ -65,10 +68,15 @@ class ValidationResult(object):
 
 
 def check_schema(schema_name, schema, candidate):
-    """Validate candidate (an lxml tree) against schema; return a SchemaResult"""
+    """Validate candidate (an lxml tree) against schema; return a SchemaResult
+
+    Every validation, by the command-line validators and by
+    ades.validate_document(), goes through here.
+    """
     if schema.validate(candidate):
         return SchemaResult(schema_name, True, [])
-    errors = [SchemaError(entry.line, entry.message) for entry in schema.error_log]
+    errors = [SchemaError(entry.line, entry.message, entry.path, entry.type_name)
+              for entry in schema.error_log]
     return SchemaResult(schema_name, False, errors)
 
 
