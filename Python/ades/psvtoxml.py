@@ -244,11 +244,18 @@ class PSVParser(object):
        to take the tree.  Errors raise ades.AdesError, whose line
        attribute is the PSV line it was found on.
 
+       If sourceMap is a dict, every element of the tree is recorded in
+       it, mapped to the PSV line it came from.
+
        A keyword header naming a field twice is refused: one value would
        overwrite the other (issue #106).
    """
 
-   def __init__(self):
+   def __init__(self, sourceMap=None):
+      self.sourceMap = sourceMap
+      self._reset()
+
+   def _reset(self):
       self.state = EMPTY_STATE
       self.stack = None          # ElementStack, created from the version line
       self.headerType = None     # record type of the current keyword header
@@ -258,6 +265,8 @@ class PSVParser(object):
    def feed(self, line):
       """ feed(line) parses the next line of the PSV file """
       self.lineNumber += 1
+      if self.stack is not None:
+         self.stack.line = self.lineNumber
       try:
          self._parse(line)
       except AdesError as e:
@@ -277,7 +286,7 @@ class PSVParser(object):
       if self.stack is None:
          raise AdesError("PSV file is empty; " + VERSION_LINE_MESSAGE)
       treeTop = self.stack.takeTreeAndClear()
-      self.__init__()
+      self._reset()
       return treeTop
 
    def _parse(self, line):
@@ -305,6 +314,10 @@ class PSVParser(object):
          version_id = ''.join(l[1].split())
          # root node has no text or tail and one attribute
          self.stack = adesutility.ElementStack('ades', None, {'version': version_id})
+         if self.sourceMap is not None:
+            self.stack.sourceMap = self.sourceMap
+            self.stack.line = self.lineNumber
+            self.stack._noteSource(self.stack.elementStack[0])
          return
 
       record = parsedLine[0]
