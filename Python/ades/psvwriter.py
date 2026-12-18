@@ -13,31 +13,86 @@ hold (an unknown record type, record types mixed in one obsData), and for
 values its layout cannot place; and others for its known defects
 (tests/test_library_hazards.py).  writer.element is the element being
 written when one is raised.
+
+PSVWriter(strict=True), which AdesDocument.to_psv() uses, writes the same
+text but refuses, with a RuntimeError, anything PSV would lose or garble,
+where xmltopsv drops or mangles it; it also takes a column's alignment
+from the field's type in adesmaster.xml rather than from a "." in its
+first value (see Strictness, below).
 """
 
 from __future__ import annotations
 
-from typing import Callable, Dict, List, Optional
+import functools
+from typing import Callable, Dict, FrozenSet, List, Optional
 
 from ades import adesutility
 from ades.adesutility import applyPaddingAndJustification
+
+# The XSD types whose values are numbers, which PSV aligns on their
+# decimal point
+_NUMERIC_BASES = frozenset(
+    "xsd:" + name for name in (
+        "decimal", "double", "float", "integer", "int", "long", "short",
+        "positiveInteger", "nonNegativeInteger", "negativeInteger",
+        "nonPositiveInteger", "unsignedInt", "unsignedLong", "unsignedShort"))
+
+
+@functools.lru_cache(maxsize=None)
+def numeric_fields(master: str) -> FrozenSet[str]:
+    """ the elements of the ADES master file master whose type is a
+        number: derives, through restrictions, from an XSD number type
+    """
+    tree = adesutility.readXML(master)
+    bases = {}
+    for simple in tree.iter("simpletype"):
+        restriction = simple.find("restriction")
+        bases[simple.get("name")] = restriction.get("base") if restriction is not None else None
+
+    def numeric(type_name, seen=()):
+        if type_name in _NUMERIC_BASES:
+            return True
+        if type_name not in bases or type_name in seen:
+            return False   # a union, a complex type, a string, or a loop
+        return numeric(bases[type_name], seen + (type_name,))
+
+    return frozenset(element.get("name") for element in tree.iter("element")
+                     if element.get("name") and numeric(element.get("type")))
 
 
 class PSVWriter(object):
    """ PSVWriter writes ADES XML trees as PSV, one line at a time.
 
-       ignore_comments skips XML comments, which xmltopsv fails on
-       (a known defect it keeps); to_psv() ignores them, as PSV has no
-       place for them.
+       Strictness.  strict=False is xmltopsv, defects included.  strict=True
+       writes the same lines, but:
+
+       - skips XML comments, which xmltopsv fails on, as PSV has no place
+         for them;
+       - refuses, rather than drop, what PSV cannot hold: an attribute
+         (other than the version of <ades>), a field holding other
+         elements (such as localUse with content), an obsContext nested
+         deeper than its sections and their fields, and an obsBlock with no
+         records, whose context would merge with the next;
+       - refuses a field named twice in a record, of which xmltopsv keeps
+         the last value;
+       - refuses a value PSV cannot delimit: a field with "|", or any value
+         with a line break;
+       - refuses an <ades> element with no version, where xmltopsv raises
+         KeyError;
+       - aligns a column on its decimal point only for fields whose type in
+         adesmaster.xml is a number, where xmltopsv does so for any field
+         whose first value has a "." and then refuses text with one
+         (a ref "Ann. Dearborn Obs. 4, 11, 9", a trkSub "c4d.410843.40.276").
    """
 
-   def __init__(self, ignore_comments=False):
+   def __init__(self, strict=False):
       (self.allowedElementDict, self.requiredElementDict, self.psvFormatDict) = \
          adesutility.getAdesTables()
       self.allowedObsDataSet = set(self.allowedElementDict['obsData'])
       self.allowedObsBlockSet = set(self.allowedElementDict['obsBlock'])
       self.allowedAdesSet = set(self.allowedElementDict['ades'])
-      self.ignore_comments = ignore_comments
+      self.strict = strict
+      self.numericFields = numeric_fields(adesutility.adesmaster) if strict else None
       self.emit = None           # called with each line, without its newline
       self.element = None        # the element being written
       self.dataDicts = []        # the records waiting to be written
@@ -53,12 +108,56 @@ class PSVWriter(object):
       self.processAdesElement(root)
 
    def _children(self, element):
-      if self.ignore_comments:
+      if self.strict:
          return [child for child in element if isinstance(child.tag, str)]
       return list(element)
 
+   def _refuse(self, element, message):
+      self.element = element
+      raise RuntimeError(message)
+
+   def _checkAttributes(self, element, allowed=()):
+      extra = sorted(name for name in element.attrib if name not in allowed)
+      if extra:
+         self._refuse(element, "PSV has no place for the attribute{} {} of <{}>".format(
+            "s" if len(extra) > 1 else "", ", ".join(extra), element.tag))
+
+   def _checkLine(self, element, text):
+      text = text.strip()   # what is written: an XML section's own text is its indentation
+      if "\n" in text or "\r" in text:
+         self._refuse(element, "a line break in <{}> would break the PSV line".format(element.tag))
+
+   def _checkRecord(self, element):
+      """ refuse what a PSV row cannot hold without loss """
+      self._checkAttributes(element)
+      seen = set()
+      for child in self._children(element):
+         self._checkAttributes(child)
+         if len(self._children(child)):
+            self._refuse(child, "PSV has no place for the elements inside <{}>".format(child.tag))
+         if child.tag in seen:
+            self._refuse(child, "<{}> names the field {} twice; PSV keeps one value".format(
+               element.tag, child.tag))
+         seen.add(child.tag)
+         text = (child.text or "").strip()
+         self._checkLine(child, text)
+         if "|" in text:
+            self._refuse(child, "a \"|\" in <{}> would split the PSV field".format(child.tag))
+
+   def _decimalColumn(self, name, value):
+      """ whether a column not in the default PSV format is aligned on
+          its decimal point: by its first value in xmltopsv, by its type
+          when strict
+      """
+      if self.strict:
+         return name in self.numericFields and '.' in value
+      return '.' in value
+
    def processDataElement(self, first, element):
       self.element = element
+      if self.strict:
+         self._checkRecord(element)
+         self.element = element
       subDict = {}
       for i in self._children(element):
          (childtag, childtext) = adesutility.getElementTagText(i)
@@ -130,11 +229,9 @@ class PSVWriter(object):
                # typical cases.
                just = headerItem[2]
                n = 0
-               try:  # check for '.' and set D<n> using it
+               if self._decimalColumn(i, subDict[i]):  # set D<n> from the '.'
                   n = subDict[i].index('.') + 1
                   just = 'D'
-               except:
-                  pass
                headerItem[2] = just
                headerItem[3] = n
 
@@ -159,11 +256,10 @@ class PSVWriter(object):
             # typical cases.
             just = 'R'
             n = 0
-            try:  # check for '.' and set D<n> using it
+            if self._decimalColumn(i, subDict[i]):  # set D<n> from the '.'
                n = subDict[i].index('.') + 1
                just = 'D'
-            except:
-               pass
+
             #
             # Insert before "remarks", which is the last item
             #
@@ -177,6 +273,13 @@ class PSVWriter(object):
 
    def processObsBlock(self, element):
       first = True
+      if self.strict:
+         self._checkAttributes(element)
+         records = [r for d in self._children(element) if d.tag == "obsData"
+                    for r in self._children(d)]
+         if not records:
+            self._refuse(element, "an obsBlock with no records cannot be written as PSV: "
+                                  "its context would join the next block's")
       for child in self._children(element):
          tag = child.tag
 
@@ -212,6 +315,11 @@ class PSVWriter(object):
       self.element = element
       if element.tag != "ades":
          raise RuntimeError("Root element must be ades for PSV conversion");
+      if self.strict:
+         if 'version' not in element.attrib:
+            self._refuse(element, "the <ades> element has no version")
+         self._checkAttributes(element, allowed=('version',))
+         self.element = element
 
       self.dataDicts = []   # printDataDicts won't print anything if empty
       lastDataTagType = None  # logic here is to print the dataDict when
@@ -287,6 +395,17 @@ class PSVWriter(object):
            self.emit(sline)
 
    def processObsContext(self, element):
+     if self.strict:
+        self._checkAttributes(element)
+        for section in self._children(element):
+           self._checkAttributes(section)
+           self._checkLine(section, section.text or "")
+           for field in self._children(section):
+              self._checkAttributes(field)
+              self._checkLine(field, field.text or "")
+              if len(self._children(field)):
+                 self._refuse(field, "PSV has no place for the elements inside <{}>"
+                                     .format(field.tag))
      for i in self._children(element):
        self.element = i
        (tag, text) = adesutility.getElementTagText(i)
