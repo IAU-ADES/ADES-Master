@@ -494,6 +494,10 @@ def test_time_keys_order_every_ades_time_exactly():
     utc = datetime.timezone.utc
     assert key_of(datetime.datetime(2016, 12, 31, 23, 59, 59, 999999, utc)) == keys[1]
     assert time_key("2016-12-31T24:00:01Z") is None
+    last = [time_key("9999-12-31T23:59:59.999999Z"), time_key("9999-12-31T23:59:60.5Z"),
+            time_key("9999-12-31T24:00:00Z")]
+    assert last == sorted(last) and len(set(last)) == 3
+    assert time_key("9999-12-31T24:00:00Z") > key_of(datetime.datetime.max)
 
 
 @pytest.mark.parametrize("obs_time, as_of, future", [
@@ -503,6 +507,9 @@ def test_time_keys_order_every_ades_time_exactly():
     ("2016-12-31T23:59:59.9999990Z", "2016-12-31T23:59:59.999999Z", False),
     ("2016-12-31T24:00:00Z", "2016-12-31T23:59:59.999999Z", True),
     ("2016-12-31T24:00:00Z", "2017-01-01T00:00:00Z", False),
+    # the end of the last day a datetime holds, which xsd:dateTime allows
+    ("9999-12-31T24:00:00Z", "9999-12-31T23:59:59.999999Z", True),
+    ("9999-12-31T23:59:59.999999Z", "9999-12-31T23:59:59.999999Z", False),
 ])
 def test_obstime_checks_compare_exactly(obs_time, as_of, future):
     """leap seconds, midnight at 24:00:00 and fractions finer than a
@@ -553,3 +560,10 @@ def test_concurrent_validation():
             lambda n: [str(i) for i in ades.validate_document(texts[n % 8]).issues], range(200)))
     assert results == [expected[n % 8] for n in range(200)]
     assert any(expected) and not all(expected)
+
+
+def test_an_issue_value_continues_after_a_comment():
+    text = (pathlib.Path(__file__).parent / "input" / "obs_v2022.xml").read_text()
+    text = text.replace("<ra>325.589699</ra>", "<ra>3<!-- c -->99.5</ra>")
+    (issue,) = [i for i in ades.validate_document(text, "general").issues if i.field == "ra"]
+    assert issue.value == "399.5"
