@@ -92,6 +92,106 @@ doc.tree        # the lxml tree, as psvtoxml would write it for a PSV file
 - **A field holding other elements** (only `localUse` may) is not in
   `fields`; use `record.element`.
 
+## What a record observed, and typed values
+
+```python
+record.designation()        # ObjectId(field="permID", value="433"), or None
+record.position_kind()      # "absolute", "offset" or None
+record.position_fields()    # ("ra", "dec"), ("deltaRA", "deltaDec"), ("dist", "pa"), or None
+record.get_float("ra")      # 215.1, or None if absent or empty
+record.get_decimal("ra")    # Decimal("215.100"): every digit as written
+record.get_int("nStars")    # 183
+record.get_time()           # obsTime as an aware UTC datetime
+```
+
+None of these checks that the record is valid ADES; validation does.
+
+### Designations and identifiers
+
+- **`designation()`** names the object observed: `permID`, then `provID`,
+  then `artSat`, as `adesmaster.xml`'s MPCID group orders them, or `None`.
+  A designation names the same object in any file.
+- An unidentified tracklet has no designation, only a `trkSub`:
+  `record.get("trkSub")`. A `trkSub` is chosen by the observer and is
+  unique only within its submission, so it is **not a key across files**:
+  two submissions can use the same `trkSub` for unrelated tracklets. Group
+  observations from several files by `designation()`, or by `trkSub`
+  together with its submission.
+- `designation()` does not check that the record has what its type
+  requires: a radar record needs a designation, an optical record a
+  designation or a `trkSub`. Validation checks that.
+- The MPC's tracklet identifiers, `trkID` (globally unique) and `trkMPC`,
+  are fields like any other: `record.get("trkID")`.
+
+### Positions
+
+`position_fields()` follows the record type, whatever fields a record
+has, and `position_kind()` says which kind it found:
+
+| Record type | Kind | Fields | Units | Relative to |
+|---|---|---|---|---|
+| optical | `"absolute"` | `ra`, `dec` | degrees (J2000.0 astrometric) | |
+| offset | `"offset"` | `deltaRA`, `deltaDec` | arcseconds; `deltaRA` is Δ(RA·cos Dec) | `obsCenter` |
+| offset | `"offset"` | `dist`, `pa` | arcseconds; position angle in degrees | `obsCenter` |
+| occultation | `"offset"` | `deltaRA`, `deltaDec`, or `dist`, `pa` | as for offset | the star at `raStar`, `decStar` (degrees) |
+| radar, other | `None` | | | |
+
+A record with only half of its pair gives `None`, as validation rejects it.
+`ades.fields.POSITION_FIELDS` holds this table's pairs.
+
+### Typed values
+
+Typed values are on request: `fields` stays strings. Each getter returns
+`None` for a field that is absent or empty, and raises `AdesError`, with
+the record's line, for a value it cannot read:
+`"line 16: nStars of record 2: 'x' is not an integer"`.
+
+- **Numbers** must be plain decimals of ASCII digits: `nan`, `inf` and the
+  digits of other scripts are refused. `get_float()` refuses what a float
+  cannot hold: too large (`1e309`), or too small to be told from zero
+  (`1e-400`); `get_decimal()` keeps every digit and any exponent a
+  `Decimal` holds. `get_int()` refuses integers longer than Python reads
+  (4,300 digits by default, in Python 3.10.7 and 3.9.14 and later).
+- **`get_time()`** reads `24:00:00Z` as midnight at the end of the day,
+  which ADES allows. It refuses what a `datetime` cannot hold exactly: a
+  leap second (`23:59:60`), and a fraction finer than a microsecond. ADES
+  allows at most six digits of fraction in an ordinary time, but any in a
+  leap second. Use `get()` for the text.
+- `validate_document()` compares times exactly, without `datetime`: leap
+  seconds and every digit of a fraction count.
+
+### Fields of each record type
+
+```python
+ades.always_required_fields("optical")      # ("mode", "stn", "obsTime", "ra", "dec", "astCat")
+ades.allowed_fields("optical")              # every field ADES defines for it, in order
+ades.allowed_fields("optical", "submit")    # those a submission may have
+ades.allowed_fields("observatory")
+```
+
+Both come from `adesmaster.xml`, so a caller need not keep its own lists.
+They take a record type or any ADES element with fields, and raise
+`ValueError` for anything else.
+
+- **`always_required_fields()` is what is always required, not all that
+  is required.** It leaves out requirements met by one of several
+  alternatives: the identifier, an offset pair, radar's `doppler` or
+  `delay` with its uncertainty, and the fields an optional group requires
+  once present (`mag` and `band`, an observer's location). An optical
+  record with exactly these fields is invalid: it has no identifier. It is
+  read from the schemas `validate_document()` uses, for contexts and blocks
+  too: `ades.always_required_fields("telescope")` is `("design",
+  "aperture", "detector")`.
+- **`allowed_fields(element, schema)`**: with no schema, every field ADES
+  defines; with `"submit"`, those a submission may have, leaving out what
+  the MPC fills in (`obsID`, `trkID`, residuals...); with `"general"`,
+  those of processed observations. The last two are read from the schemas
+  `validate_document()` uses, and follow changes to `adesmaster.xml` as
+  they do. An element ADES defines that a schema leaves out gives `()`;
+  today both schemas have every element with fields.
+
+`validate_document()` is the authority on a document.
+
 ## Where things are in the file
 
 `record.source` says where a record is, in the file the user wrote:
