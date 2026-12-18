@@ -151,7 +151,7 @@ the record's line, for a value it cannot read:
   cannot hold: too large (`1e309`), or too small to be told from zero
   (`1e-400`); `get_decimal()` keeps every digit and any exponent a
   `Decimal` holds. `get_int()` refuses integers longer than Python reads
-  (4,300 digits by default).
+  (4,300 digits by default, in Python 3.10.7 and 3.9.14 and later).
 - **`get_time()`** reads `24:00:00Z` as midnight at the end of the day,
   which ADES allows. It refuses what a `datetime` cannot hold exactly: a
   leap second (`23:59:60`), and a fraction finer than a microsecond. ADES
