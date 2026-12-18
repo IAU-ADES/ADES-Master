@@ -269,3 +269,147 @@ def test_tables_load_on_first_use():
         "assert 'optical' in ades.psvtoxml.allowedElementDict\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+# ----------------------------------------------------------------------
+# the schema cache
+
+
+def _schema(directory, tag):
+    directory.mkdir(exist_ok=True)
+    (directory / "x.xsd").write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        '<xs:element name="{}"/></xs:schema>'.format(tag)
+    )
+
+
+def test_schema_cache_resolves_relative_paths(tmp_path, monkeypatch):
+    """the same relative name in two directories is two schemas"""
+    from ades import validate
+
+    _schema(tmp_path / "A", "a")
+    _schema(tmp_path / "B", "b")
+    document = tmp_path / "doc.xml"
+    document.write_text("<a/>")
+    monkeypatch.chdir(tmp_path / "A")
+    assert validate.validate("x.xsd", str(document), report=False).ok
+    monkeypatch.chdir(tmp_path / "B")
+    assert not validate.validate("x.xsd", str(document), report=False).ok
+
+
+def test_schema_cache_rereads_an_edited_schema(tmp_path):
+    from ades import validate
+
+    _schema(tmp_path, "a")
+    schemafile = str(tmp_path / "x.xsd")
+    document = tmp_path / "doc.xml"
+    document.write_text("<a/>")
+    assert validate.validate(schemafile, str(document), report=False).ok
+    _schema(tmp_path, "zz")  # a different size, whatever the clock's resolution
+    assert not validate.validate(schemafile, str(document), report=False).ok
+
+
+# ----------------------------------------------------------------------
+# threads
+
+
+def _concurrently(function, count, workers=6):
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(workers) as pool:
+        return list(pool.map(function, range(count)))
+
+
+THREADED_CONVERTERS = [
+    pytest.param(psvtoxml.psvtoxml, "psvtoxml", ["2023MQ5.psv", "319.psv"], id="psvtoxml"),
+    pytest.param(
+        xmltopsv.xmltopsv, "xmltopsv", ["obs_v2022.xml", "319.xml", "trksub_sub.xml"],
+        id="xmltopsv",
+    ),
+    pytest.param(
+        xmltojson.xmltojson, "xmltojson", ["obs_v2022.xml", "319.xml", "trksub_sub.xml"],
+        id="xmltojson",
+    ),
+    pytest.param(jsontoxml.jsontoxml, "jsontoxml", ["319.json"], id="jsontoxml"),
+    pytest.param(
+        mpc80coltoxml.mpc80coltoxml, "mpc80coltoxml", ["85_test.obs", "K20Q04A_test.obs"],
+        id="mpc80coltoxml",
+    ),
+    pytest.param(
+        _xmltompc80col, "xmltompc80col", ["obs_v2022.xml", "319.xml", "trksub_sub.xml"],
+        id="xmltompc80col",
+    ),
+]
+
+
+@pytest.mark.parametrize("convert, module, input_names", THREADED_CONVERTERS)
+def test_converter_in_threads(convert, module, input_names, tmp_path, capsys):
+    """concurrent calls each write their own file, as a lone call would"""
+
+    def convert_one(n):
+        input_name = input_names[n % len(input_names)]
+        output = tmp_path / str(n)
+        convert(str(INPUT_DIR / input_name), str(output))
+        return input_name, output
+
+    for input_name, output in _concurrently(convert_one, 36):
+        _assert_golden(module, input_name, output)
+
+
+def test_validators_in_threads(tmp_path):
+    """concurrent validations each report their own file's errors only"""
+    source = (INPUT_DIR / "obs_v2022.xml").read_text(encoding="utf-8")
+    files = []
+    for k in range(5):
+        path = tmp_path / "bad{}.xml".format(k)
+        path.write_text(
+            source.replace("<ra>325.589699</ra>", "<ra>99{}.5</ra>".format(k)),
+            encoding="utf-8",
+        )
+        files.append(path)
+
+    def validate_one(n):
+        k = n % 5
+        result = valsubmit.valsubmit(str(files[k]), report=False)
+        return k, result
+
+    for k, result in _concurrently(validate_one, 200, workers=8):
+        messages = " ".join(error.message for _, error in result.errors)
+        assert not result.ok
+        assert "99{}.5".format(k) in messages
+        assert not any("99{}.5".format(j) in messages for j in range(5) if j != k)
+
+
+# ----------------------------------------------------------------------
+# every malformed PSV line raises AdesError
+
+
+@pytest.mark.parametrize(
+    "line, message",
+    [
+        ("#", "'#' line has no element name"),
+        ("# 123bad", "Invalid tag name '123bad'"),
+        ("!", "'!' line has no element name"),
+        ("! 9x y", "Invalid tag name '9x'"),
+        ("! name A\x01B", "XML compatible"),
+        ("! mpc:Code F51", "Invalid tag name 'mpc:Code'"),
+    ],
+)
+def test_psvtoxml_malformed_line(line, message, tmp_path):
+    psv = tmp_path / "in.psv"
+    psv.write_text(
+        "# version=2022\n# observatory\n! mpcCode F51\n" + line + "\n", encoding="utf-8"
+    )
+    with pytest.raises(AdesError) as raised:
+        psvtoxml.psvtoxml(str(psv), str(tmp_path / "out.xml"))
+    assert raised.value.line == 4
+    assert message in raised.value.message
+
+    result = subprocess.run(
+        [sys.executable, "-m", "ades.psvtoxml", str(psv), str(tmp_path / "out.xml")],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "Traceback" not in result.stderr, result.stderr
+    assert "line 4: " in result.stdout

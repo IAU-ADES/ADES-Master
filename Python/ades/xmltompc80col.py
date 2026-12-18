@@ -13,6 +13,7 @@ from ades import adesutility
 from ades import packUtil
 from ades import sexVals
 from ades import convertutility
+from ades._serial import serialized
 
 
 def setFromElementDictList(element, allowedElementDict):
@@ -524,6 +525,7 @@ def processObsContext(element):
 
 # ----------------------------------------------------------------------
 # Main routine
+@serialized  # keeps its state in module globals
 def xmltompc80col(xmlfile, mpcencdoing="utf-8", mpcfile=None):
     """xmltompc80col(xmlfile, mpcencdoing="utf-8", mpcfile=None)
 

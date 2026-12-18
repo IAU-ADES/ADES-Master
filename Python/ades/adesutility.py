@@ -61,7 +61,6 @@ from ades.xmlutility import ElementStack
 
 
 from collections import OrderedDict  # to do list duplicate removal
-import functools
 import threading
 
 import io # io.open works in python 2 and 3 the same way
@@ -363,29 +362,70 @@ def __getattr__(name):
    raise AttributeError("module " + repr(__name__) + " has no attribute " + repr(name))
 
 
-@functools.lru_cache(maxsize=None)
+#-------------------------------------------------------------------
+# Schema cache
+#
+#   Building a schema, especially from adesmaster.xml through an XSLT, is
+#   slow, so each one is built once and reused.  Two things keep that
+#   correct:
+#
+#   - The cache is per thread.  lxml keeps the errors of a schema's last
+#     validation on the schema object (error_log, and the exception
+#     assertValid raises), so a schema shared between threads would mix
+#     the errors of their validations.
+#   - Entries are keyed by the files' resolved paths and checked against
+#     their modification time and size, so a relative path names the
+#     same file wherever the process is, and an edited file is reread.
+#-------------------------------------------------------------------
+
+_schemaCache = threading.local()
+
+
+def _fileStamp(path):
+   """ (resolved path, modification time, size) of path """
+   real = os.path.realpath(path)
+   st = os.stat(real)
+   return (real, st.st_mtime_ns, st.st_size)
+
+
+def _cachedSchema(kind, paths, build):
+   """ the schema build() makes from paths, built once per thread
+       and again whenever one of the files changes
+   """
+   cache = getattr(_schemaCache, "schemas", None)
+   if cache is None:
+      cache = _schemaCache.schemas = {}
+   stamps = tuple(_fileStamp(path) for path in paths)
+   key = (kind,) + tuple(stamp[0] for stamp in stamps)
+   entry = cache.get(key)
+   if entry is None or entry[0] != stamps:
+      entry = cache[key] = (stamps, build())
+   return entry[1]
+
+
 def getSchemaViaXSLT(schemaxslt, master=adesmaster):
    """ getSchemaViaXSLT(schemaxslt, master=adesmaster)
 
        Returns the XSD schema that the XSLT file schemaxslt builds from
-       the ADES master file master.  It is built once per process for
-       each pair of paths, and reused.
+       the ADES master file master.  It is built once per thread and
+       reused until one of the two files changes.
 
-       lxml keeps the errors of a schema's last validation in its
-       error_log, so a schema returned here must not be used for
-       validation in two threads at once.
+       Use the schema in the thread that got it: lxml keeps the errors
+       of its last validation on the schema object.
    """
-   return XMLtoSchemaViaXSLT(readXML(master), readXML(schemaxslt))
+   return _cachedSchema(
+      "xslt", (schemaxslt, master),
+      lambda: XMLtoSchemaViaXSLT(readXML(master), readXML(schemaxslt)))
 
 
-@functools.lru_cache(maxsize=None)
 def getSchema(schemafile):
    """ getSchema(schemafile)
 
        Returns the XSD schema read from schemafile, built once per
-       process and reused; see getSchemaViaXSLT about threads.
+       thread and reused until the file changes; see getSchemaViaXSLT
+       about threads.
    """
-   return XMLtoSchema(readXML(schemafile))
+   return _cachedSchema("xsd", (schemafile,), lambda: XMLtoSchema(readXML(schemafile)))
 
 #
 # PSV formatting routine

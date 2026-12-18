@@ -98,6 +98,14 @@ DATA_STATE = 'DataState'                    # outside obsBLock
 #
 allAlpha = re.compile("^[A-Za-z_]*$")
 
+def headerFields(l):
+    """ [<name>, <rest of line>] of a '#' or '!' header line l """
+    fields = l[1:].split(None, 1)
+    if not fields:
+       raise RuntimeError("'" + l[:1] + "' line has no element name")
+    return fields
+
+
 def parsePSVLine(line):
     """ parsePSVLine classifies the PSV lines into 
           blank line:
@@ -118,10 +126,10 @@ def parsePSVLine(line):
        return None
 
     if l[:1] == '#':             # TopHeaderLine starts with '#' character
-       return (TOP_HEADER_LINE, l[1:].split(None, 1))
+       return (TOP_HEADER_LINE, headerFields(l))
 
     if l[:1] == '!':             # SecondHeaderLine starts with '!' character
-       return (SECOND_HEADER_LINE, l[1:].split(None, 1))
+       return (SECOND_HEADER_LINE, headerFields(l))
 
                                  # pipe-separated fields with leading
                                  # and trailing whitespace removed
@@ -254,6 +262,11 @@ class PSVParser(object):
             e.line = self.lineNumber
          raise
       except RuntimeError as e:  # parsePSVLine and ElementStack raise these
+         raise AdesError(str(e), line=self.lineNumber) from e
+      except ValueError as e:
+         # lxml refuses what the line would put in the tree: an invalid
+         # element name ("# 123bad"), or text with characters XML does
+         # not allow (control characters, unpaired surrogates)
          raise AdesError(str(e), line=self.lineNumber) from e
 
    def finish(self):
