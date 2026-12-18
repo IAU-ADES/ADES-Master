@@ -24,6 +24,7 @@ from typing import BinaryIO, Dict, Iterator, List, Optional, Tuple, Union
 
 from lxml import etree
 
+from ades._xmltext import has_fields, own_text
 from ades.errors import AdesError
 
 __all__ = ["read", "AdesDocument", "Record", "ObsContext", "Source", "RECORD_TYPES"]
@@ -109,9 +110,9 @@ class ObsContext:
         values = []
         for part in self.element.iterchildren(section):
             if field is None:
-                values.append(part.text or "")
+                values.append(own_text(part))
             else:
-                values.extend(child.text or "" for child in part.iterchildren(field))
+                values.extend(own_text(child) for child in part.iterchildren(field))
         return values
 
     def __repr__(self) -> str:
@@ -146,9 +147,9 @@ class Record:
         self.source = source
         fields: Dict[str, str] = {}
         for child in element:
-            if not isinstance(child.tag, str) or len(child):
+            if not isinstance(child.tag, str) or has_fields(child):
                 continue  # a comment, or a field holding other elements
-            fields.setdefault(child.tag, child.text or "")
+            fields.setdefault(child.tag, own_text(child))
         self.fields = types.MappingProxyType(fields)
 
     def get(self, name: str, default: Optional[str] = None) -> Optional[str]:
@@ -428,6 +429,17 @@ def _read_psv(source: Union[str, bytes], encoding: Optional[str]) -> AdesDocumen
 def _read_xml(source: Union[str, bytes], encoding: Optional[str]) -> AdesDocument:
     if isinstance(source, str):
         data = source.encode("utf-8")
+        encoding = "utf-8"
+    elif encoding is not None:
+        # decode with Python's codecs, which know more names for an encoding
+        # than libxml2 does ("latin-1", "utf-16-le", "utf-8-sig"), as for PSV
+        try:
+            text = source.decode(encoding)
+        except UnicodeDecodeError as e:
+            before = source[: e.start].decode(encoding, errors="replace")
+            raise AdesError("cannot decode XML as {}: {}".format(encoding, e.reason),
+                            line=_line_after(before)) from None
+        data = text.lstrip("\ufeff").encode("utf-8")
         encoding = "utf-8"
     else:
         data = source
