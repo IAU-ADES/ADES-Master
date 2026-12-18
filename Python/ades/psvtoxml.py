@@ -570,10 +570,6 @@ stateTransitions = {
 # default input and output encoding is 'UTF-8'
 #
 # Main routine
-#
-# default input and output encoding is 'UTF-8'
-#
-# Main routine
 def psvtoxml(psvfile, xmlfile, psvencoding="UTF-8", xmlencoding="UTF-8"):
    """ psvtoxml(psvfile, xmlfile, psvencoding, xmlencoding)
 

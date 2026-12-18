@@ -1,3 +1,21 @@
+17-Dec-2026 - Made the package safe to call as a library (issue #103, step 1)
+       # Requires Python 3.9 or later
+       # Bad input raises ades.AdesError (a RuntimeError) with the line at fault,
+       #   instead of exiting the process
+       # psvtoxml: errors name their line ("line 20: Record Mismatch: ...");
+       #   an empty file and a row with too many fields are now reported as such,
+       #   with exit code 255, instead of failing with a NameError (exit code 1)
+       # psvtoxml: a last line without a newline keeps its last character, which
+       #   was dropped ("Fit e5;" became "Fit e5")
+       # Validators (valsubmit, valgeneral, valall, validate, valades) return a
+       #   ValidationResult (ok, errors, has_xml_declaration); report=False stops them
+       #   printing and writing <schema_name>.file.  The default is unchanged
+       # Schemas are cached per thread and rebuilt when their file changes; the
+       #   ADES tables are read on first use
+       # xmltompc80col takes an mpcfile argument; mpc80coltoxml, xmltompc80col and
+       #   xmltopsv keep state in module globals, so they run one call at a time
+       # Command-line names, arguments and outputs are otherwise unchanged
+
 30-Sep-2026 - Added `--report-all-errors` option to the validation tools
        # List every schema error with its line number instead of stopping at the first one
        # Applies to `valgeneral`, `valall`, `valsubmit`, `validate` and `valades`
