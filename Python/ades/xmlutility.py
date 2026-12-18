@@ -368,12 +368,25 @@ class ElementStack():
              attrib: attributes of root element
 
      """
+     #
+     # Source tracking, used by ades.read(): when sourceMap is a dict,
+     # every element the stack creates or attaches one at a time is
+     # recorded in it, mapped to the current value of line.  It is a dict rather than
+     # element.sourceline because lxml stores that in 16 bits.
+     #
+     self.sourceMap = None
+     self.line = None
      if (tag):
        elem = newElement(tag, text, attrib)
        self.elementStack = [ elem ]
        #self._print('init')
      else:
        self.elementStack = []
+
+   def _noteSource(self, elem):
+     """ records elem in sourceMap, if source tracking is on """
+     if self.sourceMap is not None:
+        self.sourceMap[elem] = self.line
 
    def pop(self):
      """ ElementStack.pop()
@@ -396,6 +409,8 @@ class ElementStack():
      if (len(self.elementStack) == 0):
         raise RuntimeError("zero ElementStack in addElementList")
      #self._print('begin addElementList')
+     # not recorded in sourceMap: a list is the fields of one record,
+     # whose source is the record's
      self.elementStack[-1].extend(elementList)
      #self._print('end addElementList')
 
@@ -411,6 +426,7 @@ class ElementStack():
         raise RuntimeError("zero ElementStack in addElement")
      #self._print('begin addElement')
      self.elementStack[-1].extend([element])
+     self._noteSource(element)
      #self._print('end addElement')
 
    def add(self, tag, text=None, attrib={}):
@@ -428,6 +444,7 @@ class ElementStack():
      #self._print('begin add('+tag+')')
      elem = newElement(tag, text, attrib)
      self.elementStack[-1].extend([elem])
+     self._noteSource(elem)
      #self._print('end add('+tag+')')
 
    def addPush(self, tag, text=None, attrib={}):
@@ -445,11 +462,13 @@ class ElementStack():
      if (len(self.elementStack) == 0):
         elem = newElement(tag, text, attrib)
         self.elementStack = [ elem ]
+        self._noteSource(elem)
      else:
         #self._print('begin addPush('+tag+')')
         elem = newElement(tag, text, attrib)
         self.elementStack[-1].extend([elem])
         self.elementStack.append(elem)
+        self._noteSource(elem)
         #self._print('end addPush('+tag+')')
 
    def addPopPush(self, tag, text=None, attrib={}):
