@@ -23,6 +23,7 @@ from typing import Callable, Dict, Iterable, Iterator, List, Optional, Tuple, Un
 from lxml import etree
 
 from ades import adesutility
+from ades._xmltext import has_fields, own_text
 from ades._time import format_time as _format_time, key_of, parse_time as _parse_time, time_key
 from ades.reader import AdesDocument, Source, read
 from ades.valutility import check_schema
@@ -226,7 +227,9 @@ class _Context:
         if not exact:  # an ancestor of the element concerned
             return Issue(rule, code, severity, message, None, None, source.record, source,
                          path)
-        value = element.text if len(element) == 0 and element.text is not None else None
+        value = None if has_fields(element) else own_text(element)
+        if not value and element.text is None and len(element) == 0:
+            value = None  # an empty element, as before
         return Issue(rule, code, severity, message, element.tag, value, source.record,
                      source, path or self.paths.path_of(element))
 

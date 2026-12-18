@@ -29,6 +29,11 @@ TimeKey = Tuple[datetime.datetime, decimal.Decimal]
 
 _UTC = datetime.timezone.utc
 _DAY = datetime.timedelta(days=1)
+# 9999-12-31T24:00:00Z is a valid xsd:dateTime, but no datetime holds the
+# day after: its key is the last minute a datetime holds, with seconds 61,
+# after any second of that minute (a time's seconds are below 61)
+_LAST_MINUTE = datetime.datetime(9999, 12, 31, 23, 59, tzinfo=_UTC)
+_AFTER_LAST_MINUTE = decimal.Decimal(61)
 
 
 def _fields(text: str):
@@ -46,10 +51,12 @@ def _fields(text: str):
                                  0 if end_of_day else int(hour), int(minute), tzinfo=_UTC)
     except ValueError as e:  # 30 February, hour 25
         raise ValueError("not a date: " + str(e)) from None
-    if end_of_day:
-        when += _DAY
     if seconds >= 61:
         raise ValueError("not a time: second {}".format(second))
+    if end_of_day:
+        if when.date() == datetime.date.max:
+            return _LAST_MINUTE, _AFTER_LAST_MINUTE
+        when += _DAY
     return when, seconds
 
 
@@ -62,6 +69,8 @@ def parse_time(text: str) -> datetime.datetime:
     a microsecond.
     """
     minute, seconds = _fields(text)
+    if seconds == _AFTER_LAST_MINUTE:
+        raise ValueError("the end of 9999-12-31, after the last day a datetime can hold")
     if seconds >= 60:
         raise ValueError("a leap second, which datetime cannot represent")
     microseconds = seconds * 1000000
