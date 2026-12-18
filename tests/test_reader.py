@@ -663,10 +663,9 @@ def test_read_refuses_text_file_objects_and_other_reads():
         ades.read(42)
 
 
-@pytest.mark.parametrize("text, reason", [
-    ("<ades version='2022'>" + "<a>" * 300 + "</a>" * 300 + "</ades>", "Excessive depth"),
-    ("<ades version='2022'><x>" + "a" * 10_000_001 + "</x></ades>", "Text node too long"),
-])
-def test_libxml2_limits_apply(text, reason):
-    with pytest.raises(ades.AdesError, match=reason):
-        ades.read(text)
+def test_libxml2_limits_apply():
+    """the nesting limit holds in every libxml2; the 10 MB text limit is
+    not in every build (lxml's wheels for Windows lack it), so it is not
+    tested"""
+    with pytest.raises(ades.AdesError, match="Excessive depth"):
+        ades.read("<ades version='2022'>" + "<a>" * 300 + "</a>" * 300 + "</ades>")
