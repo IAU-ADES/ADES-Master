@@ -140,12 +140,16 @@ are lost. Ask for a number or a time when one is needed: `get_float()`,
 ```python
 xml_text = doc.to_xml()   # the same text psvtoxml.py writes
 psv_text = doc.to_psv()   # the same layout xmltopsv.py writes
+obs80 = doc.to_obs80()    # the MPC 80-column lines xmltompc80col.py writes
 ```
 
 A program can change observations in memory and then write the result.
 If something cannot be written as PSV without being lost, such as a field
 given twice, `to_psv()` refuses with `ades.AdesError` rather than drop it
-silently. [python-api.md](python-api.md#writing) explains how.
+silently. The 80-column format holds only part of ADES, so `to_obs80()`
+leaves out what it has no column for, and refuses records it cannot
+write at all, such as offsets. [python-api.md](python-api.md#writing)
+explains how.
 
 ## For people who already use iau-ades
 
@@ -158,7 +162,16 @@ silently. [python-api.md](python-api.md#writing) explains how.
   last value. A field named twice in a header is refused, where the second
   value used to replace the first silently.
 - **Everything else is new:** `ades.read()`, `ades.validate_document()`,
-  the record accessors, and `to_xml()` and `to_psv()`.
+  the record accessors, and `to_xml()`, `to_psv()` and `to_obs80()`.
+- **`xmltompc80col.py` has two fixes**, for records no test file had: a
+  radar line's reference is packed, as in optical lines, and a roving
+  observer's altitude is rounded to whole metres to fit its columns.
+- **Installing `iau-ades` no longer installs `json5` or `pyyaml`**, which
+  it never used. If your own code imports either, list it in your own
+  requirements.
+- **`ades.__version__` tells you which version is installed.** From
+  1.0.0, version numbers follow semantic versioning: `VERSIONING.md` says
+  what each kind of release may change.
 - **All of it is tested** on Linux, macOS and Windows, with Python 3.9 to
   3.14.
 
