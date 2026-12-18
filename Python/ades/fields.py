@@ -1,7 +1,8 @@
 """What adesmaster.xml says about the fields of each record type.
 
-    ades.required_fields("optical")   # ('mode', 'stn', 'obsTime', 'ra', 'dec', 'astCat')
-    ades.allowed_fields("optical")    # every field an optical record may have, in order
+    ades.required_fields("optical")             # ('mode', 'stn', 'obsTime', 'ra', 'dec', 'astCat')
+    ades.allowed_fields("optical")              # every field ADES defines for it, in order
+    ades.allowed_fields("optical", "submit")    # those a submission may have
 
 So that callers stop keeping their own lists, which can drift from the
 standard.  See doc/python-api.md.
@@ -9,24 +10,36 @@ standard.  See doc/python-api.md.
 
 from __future__ import annotations
 
-from typing import Tuple
+import functools
+import threading
+import types
+from typing import Dict, List, Optional, Tuple
 
-__all__ = ["required_fields", "allowed_fields", "IDENTIFIER_FIELDS", "POSITION_FIELDS"]
+__all__ = [
+    "required_fields", "allowed_fields",
+    "DESIGNATION_FIELDS", "IDENTIFIER_FIELDS", "POSITION_FIELDS",
+]
 
-#: The fields that identify what a record observed, in the order
-#: Record.object_id() prefers them: permID, then provID (adesmaster.xml's
-#: MPCID group), or artSat; failing those, trkSub names an unidentified
-#: tracklet.
-IDENTIFIER_FIELDS = ("permID", "provID", "artSat", "trkSub")
+#: The fields that designate the object observed, in the order
+#: Record.designation() prefers them: permID, then provID (adesmaster.xml's
+#: MPCID group), or artSat.
+DESIGNATION_FIELDS = ("permID", "provID", "artSat")
 
-#: The pairs of fields that give a position, and its kind: ra/dec in an
-#: optical record, and an offset, rectangular or polar (adesmaster.xml's
-#: OffsetVal group), in offset and occultation records.
-POSITION_FIELDS = (
-    ("absolute", ("ra", "dec")),
-    ("offset", ("deltaRA", "deltaDec")),
-    ("offset", ("dist", "pa")),
-)
+#: The fields that can identify what an optical record observed: a
+#: designation or, for an unidentified tracklet, trkSub.  At least one is
+#: required in an optical record; a radar record needs a designation.
+IDENTIFIER_FIELDS = DESIGNATION_FIELDS + ("trkSub",)
+
+_OFFSET = (("offset", ("deltaRA", "deltaDec")), ("offset", ("dist", "pa")))
+
+#: For each record type with a measured position, its kinds and pairs of
+#: fields: ra/dec in an optical record, and an offset, rectangular or polar
+#: (adesmaster.xml's OffsetVal group), in offset and occultation records.
+POSITION_FIELDS = types.MappingProxyType({
+    "optical": (("absolute", ("ra", "dec")),),
+    "offset": _OFFSET,
+    "occultation": _OFFSET,
+})
 
 
 def _tables():
@@ -35,30 +48,106 @@ def _tables():
     return adesutility.getAdesTables()
 
 
-def required_fields(element: str) -> Tuple[str, ...]:
-    """The fields an element must have, in the order ADES puts them.
-
-    element is a record type ("optical", "radar", ...) or any other ADES
-    element with fields, such as "observatory".  Fields of which one of
-    several must be present are not listed: a record's identifier
-    (IDENTIFIER_FIELDS), an offset (POSITION_FIELDS), and radar's doppler
-    or delay.  Raises ValueError for an element ADES does not define.
-    """
-    allowed, required, _ = _tables()
-    if element not in allowed or not allowed[element]:
-        raise ValueError("{!r} is not an ADES element with fields".format(element))
-    return tuple(required.get(element, ()))
-
-
-def allowed_fields(element: str) -> Tuple[str, ...]:
-    """Every field an element may have, in the order ADES puts them.
-
-    Some are allowed only outside submissions to the MPC (obsID, trkID,
-    the residuals...), which the submit schema refuses: ades.validate_document()
-    is the authority on a document.  Raises ValueError for an element
-    ADES does not define.
-    """
+def _check(element: str) -> None:
     allowed = _tables()[0]
     if element not in allowed or not allowed[element]:
         raise ValueError("{!r} is not an ADES element with fields".format(element))
-    return tuple(allowed[element])
+
+
+def required_fields(element: str) -> Tuple[str, ...]:
+    """The fields an element always requires, in the order ADES puts them.
+
+    Not every field the element requires: one of several alternatives is
+    required too, and those are left out because no one of them is
+    required on its own.  An optical record with exactly these fields is
+    invalid, as it has no identifier.  Left out:
+
+    - the identifier (IDENTIFIER_FIELDS: one of them; a radar record needs
+      a designation);
+    - the offset of an offset or occultation record (deltaRA and deltaDec,
+      or dist and pa);
+    - radar's doppler and rmsDoppler, or delay and rmsDelay;
+    - the fields an optional group requires once present (mag and band in
+      photometry, and those of an observer's location).
+
+    element is a record type ("optical", "radar", ...) or any other ADES
+    element with fields, such as "observatory".  Raises ValueError for an
+    element ADES does not define.  ades.validate_document() is the
+    authority on a document.
+    """
+    _check(element)
+    return tuple(_tables()[1].get(element, ()))
+
+
+def allowed_fields(element: str, schema: Optional[str] = None) -> Tuple[str, ...]:
+    """The fields an element may have, in the order ADES puts them.
+
+    schema None gives every field adesmaster.xml defines for it; "submit"
+    those a submission to the MPC may have, which leaves out those the MPC
+    fills in (obsID, trkID, residuals...); "general" those of observations
+    the MPC has processed.  The last two are read from the schemas
+    ades.validate_document() uses.  Raises ValueError for an element ADES
+    does not define, or an unknown schema.
+    """
+    _check(element)
+    if schema is None:
+        return tuple(_tables()[0][element])
+    from ades.validator import SCHEMAS
+
+    if schema not in SCHEMAS:
+        raise ValueError("schema must be None or one of {}, not {!r}".format(SCHEMAS, schema))
+    return _schema_fields(schema).get(element, ())
+
+
+# ----------------------------------------------------------------------
+# fields by schema, read from the XSDs built from adesmaster.xml
+
+_XSD = "{http://www.w3.org/2001/XMLSchema}"
+_lock = threading.Lock()
+
+
+@functools.lru_cache(maxsize=None)
+def _schema_fields_cached(schema: str) -> Dict[str, Tuple[str, ...]]:
+    from lxml import etree
+
+    from ades import adesutility
+
+    transform = etree.XSLT(adesutility.readXML(adesutility.schemaxslts[schema]))
+    root = transform(adesutility.readXML(adesutility.adesmaster)).getroot()
+    complex_types = {t.get("name"): t for t in root.iterchildren(_XSD + "complexType")}
+    groups = {g.get("name"): g for g in root.iterchildren(_XSD + "group")}
+
+    def collect(node, names: List[str]) -> None:
+        for child in node:
+            if child.tag == _XSD + "element":
+                name = child.get("ref") or child.get("name")
+                if name and name not in names:
+                    names.append(name)
+            elif child.tag == _XSD + "group" and child.get("ref"):
+                collect(groups[child.get("ref")], names)
+            elif child.tag in (_XSD + "sequence", _XSD + "choice", _XSD + "all",
+                               _XSD + "complexType", _XSD + "complexContent",
+                               _XSD + "extension"):
+                collect(child, names)
+
+    fields: Dict[str, Tuple[str, ...]] = {}
+    for declaration in root.iter(_XSD + "element"):
+        name = declaration.get("name")
+        if not name:
+            continue
+        if declaration.get("type"):
+            body = complex_types.get(declaration.get("type"))
+        else:
+            body = declaration.find(_XSD + "complexType")
+        if body is None:
+            continue
+        names: List[str] = []
+        collect(body, names)
+        if names:
+            fields[name] = tuple(names)
+    return fields
+
+
+def _schema_fields(schema: str) -> Dict[str, Tuple[str, ...]]:
+    with _lock:  # build each schema's table once
+        return _schema_fields_cached(schema)
