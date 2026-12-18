@@ -1,3 +1,7 @@
+18-Dec-2026 - Removed the unused dependencies json5 and pyyaml
+       # iau-ades never imported them; installing it no longer installs them
+       # Code that imports yaml or json5 must now list them in its own dependencies
+
 30-Sep-2026 - Added `--report-all-errors` option to the validation tools
        # List every schema error with its line number instead of stopping at the first one
        # Applies to `valgeneral`, `valall`, `valsubmit`, `validate` and `valades`
