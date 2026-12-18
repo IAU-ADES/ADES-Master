@@ -13,15 +13,6 @@
 #    submithumanxsd.xslt    Same but in human-readable form
 #    generalxsd.xslt        creates xsd file to validate in general
 #    generalhumanxsd.xslt   Same but in human-readable form
-#
-#
-# __future__ imports for Python 3 compliance in Python 2
-# 
-from __future__ import absolute_import, division, print_function
-from __future__ import unicode_literals
-#
-# end of __future__ imports
-#
 import sys
 import argparse
 

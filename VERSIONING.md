@@ -17,9 +17,11 @@ major version.
   and the others), arguments, exit codes, printed output, `.file`
   outputs, and the files they write. The golden tests in
   `tests/expected/golden` pin these.
-- **The Python API documented in `doc/python-api.md`:** `ades.read()`,
+- **The library API:** the names in `ades.__all__`, listed in
+  `doc/python-api.md` under "Public API and stability" (`ades.read()`,
   `ades.validate_document()`, the classes they return and their
-  attributes, the names of rules and checks, and the exceptions raised.
+  attributes, and the rest), with the names of rules and checks and the
+  exceptions raised, as that guide documents them.
 - **The existing functions of the tool modules**, such as
   `valsubmit.valsubmit()` and `psvtoxml.psvtoxml()`: their arguments and
   behaviour. That includes printing results and writing `.file` when
