@@ -443,10 +443,6 @@ psv = doc.to_psv()
   comes after the measurement, before any residual fields); PSV puts
   fields in its own order.
 
-What "annotating" a submission should mean in ADES (new fields,
-`remarks`, or a separate result document) is not settled; #103 leaves it
-open.
-
 ## Where the API and the command-line tools differ
 
 The command-line tools keep their behaviour, as scripts rely on it. In a
