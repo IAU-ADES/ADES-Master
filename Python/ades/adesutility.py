@@ -478,11 +478,12 @@ def getSchemaTreeViaXSLT(schemaxslt, master=adesmaster):
 
 
 def getSchemaStamps(*paths):
-   """ getSchemaStamps(*paths) identifies the state of the files paths:
-       their resolved paths, modification times and sizes.  A cache built
-       from them is out of date when the stamps differ.
+   """ getSchemaStamps(*paths) identifies the state of the files paths,
+       and of the files they include or import: their resolved paths,
+       modification times and sizes.  A cache built from them is out of
+       date when the stamps differ.
    """
-   return tuple(_fileStamp(path) for path in paths)
+   return _fileStamps(_includedFiles(paths))
 
 
 def getSchema(schemafile):
