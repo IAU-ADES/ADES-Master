@@ -49,9 +49,9 @@ ades.read(source, *, format=None, encoding=None)
 
 XML is parsed without loading DTDs, expanding entities or using the
 network, and a document with a `<!DOCTYPE>` is refused: ADES has no use for
-one, and submissions come from outside. libxml2's safety limits apply too:
-a single text value over 10 MB, or elements nested over 256 deep, are
-refused.
+one, and submissions come from outside. libxml2's safety limits apply too,
+and depend on its version and build: elements nested over 256 deep are
+refused, and most builds also refuse a single text value over 10 MB.
 
 ## Records and contexts
 
