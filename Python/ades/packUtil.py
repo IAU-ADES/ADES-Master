@@ -605,6 +605,9 @@ def unPackSigned(value, outLen, nDecimal):
 #satellitePackedProvIDRegex = re.compile('^S([0-9A-Za-z])(\d{2})([A-HJ-Y])([a-zA-Z0-9])(\d)0$')
 
 minorplanetProvIDRegex = re.compile(r'^(\d{2})(\d{2}) ([A-HJ-Y])([A-HJ-Z])(\d+)?$')
+# Before 1925, as A903 AA (1903 AA) or A861 EA (1861 EA): packed as the
+# year it stands for, A861 EA as I61E00A, which unpacks as A861 EA
+oldMinorplanetProvIDRegex = re.compile(r'^A([89]\d{2}) ([A-HJ-Y][A-HJ-Z])$')
 minorplanetSurveyProvIDRegex = re.compile(r'^(\d{4}) (P-L|T-1|T-2|T-3)$')
 cometProvIDRegex = re.compile(r'^([ACDPX])/(\d{4}) ([A-Z])([A-Z])?(\d*)$')
 cometfragmentProvIDRegex = re.compile(r'^([CDPX])/(\d{4}) ([A-Z])(\d*)-([A-Z])$')
@@ -860,6 +863,9 @@ def unpackPackedID(packedID):
          if provID_half_month_order:  # normal asteroid provid
             # e.g. J98SA8Q = 1998 SQ108
             provID =  year + ' ' + provID_half_month_letter + provID_half_month_order + ns
+            if int(year) < 1925 and not ns:
+               # Before 1925 the year's 1 is written A: I61E00A = A861 EA
+               provID = 'A' + provID[1:]
          else:           # comet ID -- use A/
             provID =  'A/' + year + ' ' + provID_half_month_letter + ns
       elif provID_extended: 
@@ -1091,7 +1097,8 @@ def packTupleID(triplet):
    #
    # minor planets in normal format
    #
-      m = minorplanetProvIDRegex.match(provID)
+      old = oldMinorplanetProvIDRegex.match(provID)
+      m = minorplanetProvIDRegex.match('1' + old.group(1) + ' ' + old.group(2) if old else provID)
       if m:
          y = int(m.group(1))  # two-digit head of year
          if (y<18) or (y>61):
@@ -1371,7 +1378,7 @@ def testCases(stream=sys.stdout):
    testConverter("a0001K14A00A", ('360001', '2014 AA', None), unpackPackedID, stream)
    testConverter("07968J96N020", ('7968', 'A/1996 N2', None), unpackPackedID, stream)
    testConverter("     T1S4007", (None, '4007 T-1', None), unpackPackedID, stream)
-   testConverter("     I98V00F", (None, '1898 VF', None), unpackPackedID, stream)
+   testConverter("     I98V00F", (None, 'A898 VF', None), unpackPackedID, stream)
    testConverter("     A      ", (None, None, 'A'), unpackPackedID, stream)
    testConverter("     A000   ", (None, None, 'A000'), unpackPackedID, stream)
    testConverter("     A00001 ", (None, None, 'A00001'), unpackPackedID, stream)
