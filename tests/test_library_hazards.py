@@ -190,3 +190,13 @@ def test_psvtoxml_bad_input_reports_a_message(name, tmp_path):
     result = _psvtoxml_cli(name, tmp_path)
     assert result.returncode != 0
     assert "Traceback" not in result.stderr, result.stderr
+
+
+@pytest.mark.xfail(raises=AssertionError, strict=True,
+                   reason="psvtoxml drops the last character of a last line without a newline")
+def test_psvtoxml_keeps_the_last_character_without_a_final_newline(tmp_path):
+    source = INPUT_DIR / "no_final_newline.psv"
+    assert not source.read_bytes().endswith(b"\n")
+    psvtoxml.psvtoxml(str(source), str(tmp_path / "out.xml"))
+    assert b"<remarks>StarUncert 0.00030, 0.00021; Fit e5;</remarks>" \
+        in (tmp_path / "out.xml").read_bytes()

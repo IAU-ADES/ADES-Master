@@ -79,6 +79,16 @@ Every command runs with a timeout, so a tool that hangs fails its test.
    Python, lxml and xmltodict versions it ran with.
 3. Review `git diff tests/expected/golden`: every change must be one you
    intended.
+   - `conversions.json` and `validations.json` hold one entry per case,
+     keyed by tool and input (`"psvtoxml/bad/dup_field.psv"`). A changed
+     entry is a changed exit code, error message, printed text or report.
+   - Every other file is one converter's output for one input, named after
+     the case. A new file is a new case or a conversion that now succeeds;
+     a deleted one, a conversion that now fails.
+   - `PROVENANCE.txt` changes on every run; that alone is not a change in
+     behaviour.
+   - For each change, find the code change that explains it. One you cannot
+     explain is a regression, not a new golden.
 4. Commit the goldens with the change, and describe the golden diff in the
    pull request.
 

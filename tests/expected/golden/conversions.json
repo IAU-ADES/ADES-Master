@@ -104,6 +104,9 @@
     "output_written": false,
     "returncode": 255
   },
+  "psvtoxml/no_final_newline.psv": {
+    "returncode": 0
+  },
   "psvtoxml/pass_headers.psv": {
     "returncode": 0
   },
