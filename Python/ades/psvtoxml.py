@@ -243,6 +243,9 @@ class PSVParser(object):
        Feed it the lines of one PSV file with feed(), then call finish()
        to take the tree.  Errors raise ades.AdesError, whose line
        attribute is the PSV line it was found on.
+
+       A keyword header naming a field twice is refused: one value would
+       overwrite the other (issue #106).
    """
 
    def __init__(self):
@@ -307,6 +310,12 @@ class PSVParser(object):
       record = parsedLine[0]
       (nextState, action) = stateTransitions[self.state][record]
       fields = parsedLine[1]
+      if record == KEYWORD_RECORD_LINE:
+         names = fields[:-1]  # the last is the record type
+         twice = sorted({name for name in names if names.count(name) > 1})
+         if twice:
+            raise AdesError("keyword header names a field more than once: "
+                            + ", ".join(twice))
       self.state = action(self, self.state, nextState, record, fields)
 
 

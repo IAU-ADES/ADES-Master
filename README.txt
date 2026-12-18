@@ -7,6 +7,8 @@
        #   with exit code 255, instead of failing with a NameError (exit code 1)
        # psvtoxml: a last line without a newline keeps its last character, which
        #   was dropped ("Fit e5;" became "Fit e5")
+       # psvtoxml: a keyword header naming a field twice is refused, with exit code
+       #   255 and no output file; only the last of the two values was kept (issue #106)
        # Validators (valsubmit, valgeneral, valall, validate, valades) return a
        #   ValidationResult (ok, errors, has_xml_declaration); report=False stops them
        #   printing and writing <schema_name>.file.  The default is unchanged

@@ -171,11 +171,21 @@ def test_psvtoxml_bom_is_rejected(tmp_path):
     assert "first line of PSV must specify version" in result.stdout
 
 
-def test_psvtoxml_duplicate_header_field_is_accepted(tmp_path):
-    """A field named twice in a header is silently merged (current behaviour)"""
+def test_psvtoxml_duplicate_header_field_is_refused(tmp_path):
+    """A field named twice in a header is refused (issue #106).
+
+    It used to be accepted, keeping only the last of the two values."""
     result = _psvtoxml_cli("dup_field.psv", tmp_path)
-    assert result.returncode == 0
-    assert (tmp_path / "out.xml").read_text().count("<stn>") == 2
+    assert result.returncode != 0
+    assert "line 19: keyword header names a field more than once: stn" in result.stdout
+    assert not (tmp_path / "out.xml").exists()
+
+
+def test_psvtoxml_duplicate_header_field_raises(tmp_path):
+    with pytest.raises(AdesError) as excinfo:
+        psvtoxml.psvtoxml(str(BAD_DIR / "dup_field.psv"), str(tmp_path / "out.xml"))
+    assert excinfo.value.line == 19
+    assert excinfo.value.message == "keyword header names a field more than once: stn"
 
 
 def test_psvtoxml_truncated_row_is_accepted(tmp_path):

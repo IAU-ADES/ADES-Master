@@ -84,7 +84,9 @@
     "returncode": 255
   },
   "psvtoxml/bad/dup_field.psv": {
-    "returncode": 0
+    "error": "line 19: keyword header names a field more than once: stn",
+    "output_written": false,
+    "returncode": 255
   },
   "psvtoxml/bad/empty.psv": {
     "error": "PSV file is empty; first line of PSV must specify version, e.g., '#version=2017'",
