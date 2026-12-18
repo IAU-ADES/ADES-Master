@@ -204,8 +204,45 @@ def test_typed_value_error_in_xml_names_the_record():
 def test_field_lists_are_the_master_tables(element):
     allowed, required, _ = adesutility.getAdesTables()
     assert ades.allowed_fields(element) == tuple(allowed[element])
-    assert ades.always_required_fields(element) == tuple(required[element])
     assert set(ades.always_required_fields(element)) <= set(ades.allowed_fields(element))
+    if element in ades.reader.RECORD_TYPES:  # the tables psvtoxml uses agree for records
+        assert ades.always_required_fields(element) == tuple(required[element])
+
+
+# what adesmaster.xml requires of contexts and blocks, written out by hand
+CONTAINERS = {
+    "obsBlock": ("obsContext", "obsData"),
+    "obsContext": ("observatory", "submitter", "measurers", "telescope"),
+    "observatory": ("mpcCode",),
+    "submitter": ("name",),
+    "measurers": ("name",),
+    "telescope": ("design", "aperture", "detector"),
+    "opticalResidual": ("obsTime", "orbProd", "orbID"),
+}
+
+
+@pytest.mark.parametrize("element", sorted(CONTAINERS))
+def test_always_required_fields_of_contexts_and_blocks(element):
+    assert ades.always_required_fields(element) == CONTAINERS[element]
+
+
+@pytest.mark.parametrize("element", ["obsBlock", "obsContext", "observatory", "submitter",
+                                     "measurers", "telescope"])
+def test_each_always_required_field_is_required(element):
+    """removing it from a valid document makes it invalid; removing a
+    field that is not always required does not"""
+    path = INPUT_DIR / "obs_v2022.xml"
+    assert ades.validate_document(ades.read(path), "general").ok
+    for field in ades.allowed_fields(element):
+        doc = ades.read(path)
+        holder = next(doc.tree.getroot().iter(element))
+        children = holder.findall(field)
+        if not children:
+            continue
+        for child in children:
+            holder.remove(child)
+        ok = ades.validate_document(doc, "general").ok
+        assert ok == (field not in ades.always_required_fields(element)), field
 
 
 def test_required_optical():
@@ -457,9 +494,10 @@ def test_allowed_fields_with_a_schema_left_out_element(monkeypatch):
         if names:
             assert ades.allowed_fields(element, "submit")
             assert ades.allowed_fields(element, "general")
-    table = dict(fields._schema_fields("submit"))
-    del table["observatory"]
-    monkeypatch.setattr(fields, "_schema_fields", lambda schema: table)
+    allowed, always = fields._schema_fields("submit")
+    allowed = dict(allowed)
+    del allowed["observatory"]
+    monkeypatch.setattr(fields, "_schema_fields", lambda schema: (allowed, always))
     assert ades.allowed_fields("observatory", "submit") == ()
 
 

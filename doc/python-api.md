@@ -178,7 +178,10 @@ They take a record type or any ADES element with fields, and raise
   alternatives: the identifier, an offset pair, radar's `doppler` or
   `delay` with its uncertainty, and the fields an optional group requires
   once present (`mag` and `band`, an observer's location). An optical
-  record with exactly these fields is invalid: it has no identifier.
+  record with exactly these fields is invalid: it has no identifier. It is
+  read from the schemas `validate_document()` uses, for contexts and blocks
+  too: `ades.always_required_fields("telescope")` is `("design",
+  "aperture", "detector")`.
 - **`allowed_fields(element, schema)`**: with no schema, every field ADES
   defines; with `"submit"`, those a submission may have, leaving out what
   the MPC fills in (`obsID`, `trkID`, residuals...); with `"general"`,
