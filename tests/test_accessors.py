@@ -436,9 +436,14 @@ def test_get_decimal_keeps_huge_exponents_or_refuses():
 
 
 def test_get_int_refuses_what_int_cannot_read():
-    with pytest.raises(ades.AdesError) as excinfo:
-        optical(nStars="9" * 5000).get_int("nStars")
-    assert excinfo.value.line == 5
+    import sys
+
+    if hasattr(sys, "get_int_max_str_digits"):  # Python 3.10.7, 3.9.14 and later
+        with pytest.raises(ades.AdesError) as excinfo:
+            optical(nStars="9" * 5000).get_int("nStars")
+        assert excinfo.value.line == 5
+    else:  # no limit: int() reads it
+        assert optical(nStars="9" * 5000).get_int("nStars") == int("9" * 5000)
     with pytest.raises(ades.AdesError, match="not an integer"):
         optical(nStars="\u0661\u0662").get_int("nStars")
 
