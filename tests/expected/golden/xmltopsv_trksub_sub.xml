@@ -1,0 +1,30 @@
+# version=2017
+# observatory
+! mpcCode W68
+! name ATLAS-Chile
+# submitter
+! name L. Denneau
+! institution University of Hawaii
+# observers
+! name L. Denneau
+! name R. Siverd
+! name J. Tonry
+! name H. Weiland
+# measurers
+! name L. Denneau
+! name N. Erasmus
+! name A. Fitzsimmons
+! name A. Lawrence
+! name J. Robinson
+! name R. Siverd
+! name J. Tonry
+! name H. Weiland
+# telescope
+! aperture 0.5
+! design Reflector
+! detector CCD
+# fundingSource NASA 80NSSC21K0265
+trkSub |mode|stn |obsTime                |ra          |dec         |rmsRA  |rmsDec |astCat|mag  |rmsMag|band|logSNR|remarks
+A10TlFw| CCD|W68 |2023-03-07T09:29:20.88Z|256.566210  |-19.007690  |0.136  |0.136  | Gaia2|14.26|0.024 |  Ao|1.620 |atlas_W68_highsig/T412024/D11140334
+A10TlFw| CCD|W68 |2023-03-07T09:33:28.07Z|256.567400  |-19.007770  |0.135  |0.135  | Gaia2|14.14|0.021 |  Ao|1.678 |atlas_W68_highsig/T412024/D11141078
+A10TlFw| CCD|W68 |2023-03-07T09:45:19.49Z|256.570870  |-19.007840  |0.113  |0.113  | Gaia2|14.12|0.020 |  Ao|1.699 |atlas_W68_highsig/T412024/D11144237

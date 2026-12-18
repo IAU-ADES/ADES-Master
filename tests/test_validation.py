@@ -6,7 +6,6 @@ that could in principle have additional fields
 # Import global
 import os
 import re
-import shlex
 import pytest
 import subprocess
 
@@ -16,6 +15,7 @@ from ades import valall
 from ades import validate
 from ades import valsubmit
 from ades import adesutility
+from script_runner import run_script
 
 
 # ------------------------
@@ -36,9 +36,8 @@ def test_valgeneral(xmlfile):
 
     if os.path.exists("validation.file"):
         os.remove("validation.file")
-    subprocess.run(
-        "valgeneral.py " + xmlfile + "> validation.file", shell=True, check=True
-    )
+    with open("validation.file", "w") as out:
+        run_script("valgeneral.py", xmlfile, stdout=out, check=True)
     with open("validation.file", "r", encoding="utf-8") as valfile:
         val = valfile.readlines()[0].replace("\n", "")
         if val == "general is OK":
@@ -106,21 +105,11 @@ def test_report_all_errors(args, tmp_path):
     # The flag goes before the positional arguments: the optional `input`
     # positional breaks argparse on Python <= 3.11 when an option is
     # interspersed between positionals.
-    default = subprocess.run(
-        " ".join(shlex.quote(a) for a in args + [xmlfile]),
-        shell=True,
-        capture_output=True,
-        text=True,
-    )
+    default = run_script(*args, xmlfile, capture_output=True, text=True)
     assert not [line for line in default.stdout.splitlines() if line.startswith("  line ")]
 
-    all_errors = subprocess.run(
-        " ".join(
-            shlex.quote(a) for a in args[:1] + ["--report-all-errors"] + args[1:] + [xmlfile]
-        ),
-        shell=True,
-        capture_output=True,
-        text=True,
+    all_errors = run_script(
+        args[0], "--report-all-errors", *args[1:], xmlfile, capture_output=True, text=True
     )
     reported = [
         line for line in all_errors.stdout.splitlines() if line.startswith("  line ")
@@ -142,22 +131,12 @@ def test_valades_exit_status(tmp_path):
         adesutility.schemaxslts["general"],
         xmlfile,
     ]
-    failed = subprocess.run(
-        " ".join(shlex.quote(a) for a in command),
-        shell=True,
-        capture_output=True,
-        text=True,
-    )
+    failed = run_script(*command, capture_output=True, text=True)
     assert failed.returncode != 0
     assert any("999.589699" in line for line in failed.stdout.splitlines())
 
     valid = "input/obs_v2022.xml"
-    passed = subprocess.run(
-        " ".join(shlex.quote(a) for a in command[:-1] + [valid]),
-        shell=True,
-        capture_output=True,
-        text=True,
-    )
+    passed = run_script(*command[:-1], valid, capture_output=True, text=True)
     assert passed.returncode == 0
 
 
@@ -166,9 +145,10 @@ def test_report_all_errors_output_file(tmp_path):
     xmlfile = file_with_multiple_errors(tmp_path)
     if os.path.exists("valgeneral.file"):
         os.remove("valgeneral.file")
-    result = subprocess.run(
-        f"valgeneral.py --report-all-errors {xmlfile}",
-        shell=True,
+    result = run_script(
+        "valgeneral.py",
+        "--report-all-errors",
+        xmlfile,
         check=True,
         capture_output=True,
         text=True,
@@ -188,7 +168,8 @@ def test_valall():
     xmlfile = "input/obs_v2022.xml"
     if os.path.exists("valall.file"):
         os.remove("valall.file")
-    subprocess.run("valall.py " + xmlfile + "> valall.file", shell=True)
+    with open("valall.file", "w") as out:
+        run_script("valall.py", xmlfile, stdout=out)
     with open("valall.file", "r") as valfile:
         lines = [line.strip() for line in valfile.readlines()]
         assert all(
@@ -233,9 +214,8 @@ def test_validate_v2022():
     xmlfile = "input/obs_v2022.xml"
     if os.path.exists("validation.file"):
         os.remove("validation.file")
-    subprocess.run(
-        "validate.py ../xsd/general.xsd " + xmlfile + "> validation.file", shell=True
-    )
+    with open("validation.file", "w") as out:
+        run_script("validate.py", "../xsd/general.xsd", xmlfile, stdout=out)
     with open("validation.file", "r") as valfile:
         val = valfile.readlines()[0].replace("\n", "")
         if "is OK" in val:
@@ -263,12 +243,13 @@ def test_validate_v2017():
     xmlfile = "input/obs.xml"
     if os.path.exists("validation.file"):
         os.remove("validation.file")
-    subprocess.run(
-        "validate.py ../past_versions/v2017/general_v2017.xsd "
-        + xmlfile
-        + "> validation.file",
-        shell=True,
-    )
+    with open("validation.file", "w") as out:
+        run_script(
+            "validate.py",
+            "../past_versions/v2017/general_v2017.xsd",
+            xmlfile,
+            stdout=out,
+        )
     with open("validation.file", "r") as valfile:
         val = valfile.readlines()[0].replace("\n", "")
         if "is OK" in val:
@@ -302,7 +283,8 @@ def test_val_submit():
     xmlfile = "input/obs_v2022.xml"
     if os.path.exists("validation.file"):
         os.remove("validation.file")
-    subprocess.run("valsubmit.py " + xmlfile + "> validation.file", shell=True)
+    with open("validation.file", "w") as out:
+        run_script("valsubmit.py", xmlfile, stdout=out)
     with open("validation.file", "r") as valfile:
         val = valfile.readlines()[0].replace("\n", "")
         if "is OK" in val:

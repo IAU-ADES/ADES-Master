@@ -1,0 +1,78 @@
+{
+    "ades": {
+        "@version": "2022",
+        "obsBlock": {
+            "obsContext": {
+                "observatory": {
+                    "mpcCode": "X05",
+                    "name": "Vera C. Rubin Observatory"
+                },
+                "submitter": {
+                    "name": "V. Rubin PreopsLSSTCam",
+                    "institution": "Vera C. Rubin Observatory"
+                },
+                "measurers": {
+                    "name": [
+                        "P. H. Bernardinelli",
+                        "A. Heinze",
+                        "M. Juric",
+                        "J. Kurlander",
+                        "J. Moeyens"
+                    ]
+                },
+                "telescope": {
+                    "design": "Modified Paul-Baker",
+                    "aperture": "8.4",
+                    "detector": "CCD",
+                    "fRatio": "1.234",
+                    "pixelScale": "0.2"
+                },
+                "software": {
+                    "astrometry": "astrometry LSST Science Pipelines",
+                    "photometry": "LSST Science Pipelines",
+                    "objectDetection": "heliolincx"
+                },
+                "fundingSource": "National Science Foundation; Department of Energy",
+                "comment": {
+                    "line": "line ADES generated and submitted using B612 Asteroid Institute ADAM mpcq"
+                }
+            },
+            "obsData": {
+                "optical": [
+                    {
+                        "provID": "A899 CA",
+                        "obsSubID": "LSST-AP-DS-NNNNNNNNNNNNNNNNNNNN",
+                        "mode": "CCD",
+                        "stn": "X05",
+                        "obsTime": "2025-04-22T02:38:05.222Z",
+                        "ra": "187.572904",
+                        "dec": "+6.924455",
+                        "rmsRA": "0.027",
+                        "rmsDec": "0.034",
+                        "astCat": "Gaia3",
+                        "mag": "21.209",
+                        "rmsMag": "0.029",
+                        "band": "Li",
+                        "photCat": "Gaia3"
+                    },
+                    {
+                        "provID": "A899 CA",
+                        "obsSubID": "LSST-DP1-DS-NNNNNNNNNNNNNNNNNNNN",
+                        "mode": "CCD",
+                        "stn": "X05",
+                        "obsTime": "2025-04-22T02:41:45.334Z",
+                        "ra": "187.572460",
+                        "dec": "+6.924549",
+                        "rmsRA": "0.027",
+                        "rmsDec": "0.034",
+                        "astCat": "Gaia3",
+                        "mag": "21.213",
+                        "rmsMag": "0.029",
+                        "band": "Li",
+                        "photCat": "Gaia3"
+                    }
+                ]
+            }
+        }
+    }
+}

@@ -19,6 +19,8 @@ Questions related to residuals
 import subprocess
 import os,sys
 
+from script_runner import run_script
+
 # Define useful paths (for import & subprocess)
 master_dir =  os.path.dirname(os.path.dirname(__file__))
 test_dir = os.path.join(master_dir, "tests")
@@ -41,7 +43,7 @@ def test_valgeneral_residual_A():
     # Input file to use for the test
     xmlfile = os.path.join(test_dir, "input/obsResidual.xml")
     # Run the validation script
-    result = subprocess.run(f"{valgeneral_py} {xmlfile}",shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    result = run_script(valgeneral_py, xmlfile, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     # Check the result is as expected
     assert result.stdout.strip() == 'general is OK' ,f'expected `general is OK`, got {result.stdout}'
 
@@ -67,7 +69,7 @@ def test_valgeneral_residual_C():
     # Input file to use for the test
     xmlfile = os.path.join(test_dir, "input/standaloneResidual.xml")
     # Run the validation script
-    result = subprocess.run(f"{valgeneral_py} {xmlfile}",shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    result = run_script(valgeneral_py, xmlfile, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     # Check the result is as expected
     assert result.stdout.strip() == 'general is OK' ,f'expected `general is OK`, got {result.stdout}'
 

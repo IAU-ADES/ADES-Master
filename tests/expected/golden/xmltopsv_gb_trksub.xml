@@ -1,0 +1,33 @@
+# version=2017
+# observatory
+! mpcCode I52
+! name Catalina Sky Survey
+# submitter
+! name E. J. Christensen
+# observers
+! name D. Rankin
+# measurers
+! name E. C. Beshore
+! name D. Fay
+! name J. B. Fazekas
+! name D. C. Fuls
+! name A. R. Gibbs
+! name A. D. Grauer
+! name H. Groeller
+! name J. K. Hogan
+! name R. A. Kowalski
+! name S. M. Larson
+! name G. J. Leonard
+! name D. Rankin
+! name R. L. Seaman
+! name F. C. Shelly
+! name K. W. Wierzchos
+# telescope
+! design prime focus
+! aperture 1.0
+! detector CCD
+trkSub |mode|stn |obsTime                 |ra          |dec         |rmsRA  |rmsDec |rmsCorr|astCat|mag  |rmsMag|band|photCat|logSNR|notes|rmsFit|nStars
+gb00680| CCD|I52 |2024-01-18T06:35:50.566Z|110.058540  | 57.983890  |0.253  |0.242  | 0.0   | Gaia2|20.04|0.348 |   G|  Gaia2|0.732 |Km   |0.085 |  2174
+gb00680| CCD|I52 |2024-01-18T06:36:41.708Z|110.064630  | 57.982150  |0.284  |0.281  | 0.0007| Gaia2|20.56|0.412 |   G|  Gaia2|0.518 |Km   |0.087 |  2185
+gb00680| CCD|I52 |2024-01-18T06:37:31.956Z|110.070915  | 57.980340  |0.478  |0.462  | 0.0   | Gaia2|20.40|0.427 |   G|  Gaia2|0.492 |Km   |0.088 |  2227
+gb00680| CCD|I52 |2024-01-18T06:38:23.323Z|110.077155  | 57.978430  |0.415  |0.400  | 0.0   | Gaia2|20.60|0.477 |   G|  Gaia2|0.460 |Km   |0.089 |  2108
