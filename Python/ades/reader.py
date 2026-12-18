@@ -314,16 +314,18 @@ class Record:
 
 
 class AdesDocument:
-    """An ADES document read into memory: a read-only view of it.
+    """An ADES document read into memory: its tree, and views of it.
 
     tree is the lxml ElementTree, the same one psvtoxml would write for a
     PSV file.  format is "xml" or "psv", and version the version the file
     declares.
 
-    The tree is there to be read.  to_xml() and to_psv() write it as it
-    is, changes included; but records, record numbers and sources describe
-    the file as it was read, and may not follow a changed tree, so neither
-    may validate_document().
+    To change a document, change its tree with lxml.  records(),
+    contexts(), to_xml() and to_psv() read the tree as it is when called,
+    but each Record is a snapshot of its element when it was made, and
+    record numbers are counted once, when first needed.  After adding or
+    removing records, call updated() for a document whose record numbers
+    and sources follow the tree.
     """
 
     def __init__(self, tree, format: str, source_lines: Optional[dict] = None,
@@ -351,8 +353,12 @@ class AdesDocument:
                 yield child, None
 
     def _line(self, element) -> Optional[int]:
+        """the line element came from, or for an element added to the tree,
+        the line of its nearest ancestor that was read"""
         if self._source_lines is None:
-            return element.sourceline
+            while element is not None and element.sourceline is None:
+                element = element.getparent()
+            return element.sourceline if element is not None else None
         while element is not None:
             line = self._source_lines.get(element)
             if line is not None:
@@ -421,6 +427,18 @@ class AdesDocument:
             return None
         return ObsContext(element, Source(self.format, self._line(element)))
 
+    def updated(self) -> "AdesDocument":
+        """A new document for the tree as it is now, after changes to it.
+
+        Its record numbers, and the record each issue and source names,
+        follow the tree now; validate it with ades.validate_document(doc.updated()).  It
+        shares this document's tree and format, and the source lines of the
+        elements that were read; its version is the tree's now.  An element added to
+        the tree has no line of its own: its source is the line of the
+        nearest element that was read (a new field, its record's line).
+        """
+        return AdesDocument(self.tree, self.format, self._source_lines, self._header_lines)
+
     # ------------------------------------------------------------------
     # writing
 
@@ -435,19 +453,29 @@ class AdesDocument:
         return serializeXML(self.tree, encoding="UTF-8").decode("utf-8")
 
     def to_psv(self) -> str:
-        """The document as ADES PSV text, as xmltopsv writes it.
+        """The document as ADES PSV text, in xmltopsv's layout.
 
-        XML comments are left out: PSV has no place for them (xmltopsv
-        fails on them).  Raises AdesError, with the line of the element
-        concerned in the file that was read, for a document PSV cannot
-        hold: a record type it has no format for (the stand-alone
-        residuals), an unknown one, or record types mixed in one obsData;
-        and where the layout xmltopsv uses cannot place a value (a known
-        defect: a text value with a "." where it expects a number).
+        Nothing is lost silently.  XML comments, which are not data, are
+        left out (xmltopsv fails on them).  Anything else PSV cannot hold
+        raises AdesError, with the line of the element concerned in the
+        file that was read, where xmltopsv drops or garbles it:
+
+        - a record type with no PSV format (the stand-alone residuals), an
+          unknown one, or record types mixed in one obsData;
+        - a field named twice in a record, a field holding other elements
+          (localUse with content), an attribute, or an obsBlock with no
+          records;
+        - a value PSV cannot delimit: "|" in a field, or a line break;
+        - an <ades> element with no version;
+        - a value its column cannot hold, such as text in a number field.
+
+        Columns are aligned on the decimal point for fields whose type in
+        adesmaster.xml is a number; xmltopsv also does so for a text field
+        whose first value has a ".", and then refuses text without one.
         """
         from ades.psvwriter import PSVWriter
 
-        writer = PSVWriter(ignore_comments=True)
+        writer = PSVWriter(strict=True)
         for child in self.tree.getroot():
             if isinstance(child.tag, str) and child.tag != "obsBlock" \
                     and child.tag in writer.allowedAdesSet \

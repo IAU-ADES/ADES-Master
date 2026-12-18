@@ -370,55 +370,78 @@ def check_submission(data: bytes) -> dict:
 ```python
 doc = ades.read(pathlib.Path("submission.psv"))
 doc.to_xml()     # the XML text psvtoxml writes for this file
-doc.to_psv()     # the PSV text xmltopsv writes for it
+doc.to_psv()     # the PSV text, in the layout xmltopsv writes
 ```
 
-Both return a `str` ending in a newline, the same text, character for
-character, as the command-line converters write with their default UTF-8:
-`xmltopsv` is now a wrapper around the writer `to_psv()` uses, and
-`psvtoxml` builds its tree with the parser `read()` uses.
+Both return a `str` ending in a newline. **Nothing is lost silently**:
+what a format cannot hold is refused with `AdesError`, never dropped.
+
+| Writing | What is kept |
+|---|---|
+| XML or PSV → `to_xml()` | the tree: every element, value, attribute and comment. Reading it back gives the same tree, apart from indentation |
+| PSV → `to_psv()` | every record, its context, and every value |
+| XML → `to_psv()` | every record, its context, and every non-empty value; comments are left out, as they are not data. Anything else PSV cannot hold is refused (below) |
+
+Empty fields are not written to PSV, which cannot tell an empty field from
+an absent one. Values are written without surrounding blanks, as `read()`
+compares them.
 
 - **`to_xml()`** is indented, with an XML declaration naming UTF-8: encode
-  it as UTF-8 to write a file. Reading it back gives the same tree.
+  it as UTF-8 to write a file. It is the text `psvtoxml` writes with its
+  default UTF-8.
 - **`to_psv()`** lays the fields out in columns as `xmltopsv` does, and
-  leaves out XML comments, which PSV has no place for (`xmltopsv` fails on
-  them). Reading it back gives the same records, contexts and non-empty
-  values. Empty fields are not written: PSV cannot tell an empty field
-  from an absent one.
-- **`to_psv()` raises `AdesError`**, with the line of the element
-  concerned in the file that was read, for what PSV cannot hold:
+  for every file `xmltopsv` can convert it writes the same text. It
+  raises `AdesError`, with the line of the element concerned in the file
+  that was read, for:
   - a stand-alone residual (`opticalResidual`, `radarResidual`), which has
-    no PSV format;
-  - an unknown record type, or record types mixed in one `obsData`;
-  - a known defect of the layout it shares with `xmltopsv`: a value with
-    a "." in a field it takes for a number, such as a `ref` of
-    `Ann. Dearborn Obs. 4, 11, 9`, is refused.
+    no PSV format, an unknown record type, or record types mixed in one
+    `obsData`;
+  - a field named twice in a record (`xmltopsv` keeps the last value), a
+    field holding other elements, such as `localUse` with content
+    (`xmltopsv` drops it), an attribute, or an `obsBlock` with no records
+    (its context would join the next block's);
+  - a value PSV cannot delimit: a `|` in a field, or a line break in any
+    value;
+  - an `<ades>` element with no version;
+  - a value its column cannot hold, such as text in a number field.
+
+  Columns are aligned on the decimal point for the fields whose type in
+  `adesmaster.xml` is a number. `xmltopsv` also aligns a text field whose
+  first value has a ".", and then fails on text without one, such as a
+  `ref` of `Ann. Dearborn Obs. 4, 11, 9`; `to_psv()` writes those files.
 
 Writing 100,000 observations takes about 1 second as PSV and 0.1 seconds
 as XML.
 
 ### Changing a document
 
-`to_xml()` and `to_psv()` write the tree as it is, so a tool can read a
-file, change it through `record.element` or `doc.tree` with lxml, and
-write it back:
+Change a document by changing its tree with lxml, through
+`record.element` or `doc.tree`. `to_xml()` and `to_psv()` write the tree
+as it is when called:
 
 ```python
 for record in doc.records():
     if record.get("stn") == "F51":
-        etree.SubElement(record.element, "remarks").text = "checked"
+        remarks = record.element.find("remarks")
+        if remarks is None:  # a record has at most one remarks
+            remarks = etree.SubElement(record.element, "remarks")
+        remarks.text = "checked"
+report = ades.validate_document(doc.updated())
 psv = doc.to_psv()
 ```
 
-Changes are not checked as they are made: validate what you write, by
-reading it again, `ades.validate_document(ades.read(psv))`. A field must
-go where ADES orders it among its siblings for the XML to validate; PSV
-puts fields in its own order.
-
-Nothing else follows a change. Records, record numbers and sources
-describe the file as it was read, and a `Record`'s `fields` are a
-snapshot taken when the record was created. Read the written text again
-for an up-to-date document.
+- **Each `Record` is a snapshot** of its element when it was made:
+  `record["mag"]` does not follow a change to `record.element`. Call
+  `doc.records()` again for records that do.
+- **`doc.updated()`** gives a document for the tree as it is now: record
+  numbers, and the records issues and sources name, follow added and
+  removed records. Use it to validate a changed document. Elements added
+  to the tree have no line of their own; their source is the line of the
+  nearest element that was read.
+- **Changes are not checked as they are made.** A field must go where
+  ADES orders it among its siblings for the XML to validate (`remarks`
+  comes after the measurement, before any residual fields); PSV puts
+  fields in its own order.
 
 What "annotating" a submission should mean in ADES (new fields,
 `remarks`, or a separate result document) is not settled; #103 leaves it
