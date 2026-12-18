@@ -29,11 +29,14 @@ doc = ades.read(Path("observations.psv"))
 ades.read(source, *, format=None, encoding=None)
 ```
 
-- **`source`** is the document as `str` or `bytes`, or a file as an
-  `os.PathLike` such as `pathlib.Path`. A `str` is always the document
-  itself, never a file name: `ades.read("obs.psv")` tries to read the
-  seven characters `obs.psv` as ADES and fails with a hint to pass a
-  `Path`.
+- **`source`** is the document as `str` or `bytes`; a file as an
+  `os.PathLike` such as `pathlib.Path`; or a binary file object, anything
+  whose `read()` returns bytes, such as an upload a web framework hands
+  over or a file opened with `"rb"`. A file object is read to its end; one
+  opened in text mode is refused, as its bytes are already decoded. A
+  `str` is always the document itself, never a file name:
+  `ades.read("obs.psv")` tries to read the seven characters `obs.psv` as
+  ADES and fails with a hint to pass a `Path`.
 - **`format`** is `"xml"` or `"psv"`. Without it, the first character that
   is not blank decides: `<` for XML, `#` for PSV (whose first line is
   `# version=2022`). A document starting with anything else is refused
@@ -46,7 +49,9 @@ ades.read(source, *, format=None, encoding=None)
 
 XML is parsed without loading DTDs, expanding entities or using the
 network, and a document with a `<!DOCTYPE>` is refused: ADES has no use for
-one, and submissions come from outside.
+one, and submissions come from outside. libxml2's safety limits apply too:
+a single text value over 10 MB, or elements nested over 256 deep, are
+refused.
 
 ## Records and contexts
 
@@ -111,7 +116,8 @@ document, and text that cannot be decoded, PSV is refused when:
 - a `#` or `!` line has no element name, or an invalid one;
 - a value has characters XML does not allow (control characters);
 - a data row has more values than its keyword header names;
-- a keyword header names a field twice (one value would hide the other);
+- a keyword header names a field twice (one value would hide the other;
+  `psvtoxml` refuses this too);
 - a keyword header has no data rows;
 - the header names fields that match no record type.
 
@@ -127,6 +133,16 @@ An `AdesDocument` is a view of the file as it was read. Changing
 `doc.tree` is not supported: records, record numbers and sources describe
 the file as read, and a `Record`'s `fields` are a snapshot taken when the
 record was created. Writing documents is planned for a later version.
+
+## Where the API and the command-line tools differ
+
+The command-line tools keep their behaviour, as scripts rely on it. In a
+few places the API is stricter or more forgiving:
+
+| Input | `ades.read()` | `psvtoxml` |
+|---|---|---|
+| PSV starting with a byte-order mark | read | refused: "first line of PSV must specify version" |
+| PSV keyword header with no data rows | refused: the header would be dropped | accepted; the header is dropped |
 
 ## Threads and large files
 

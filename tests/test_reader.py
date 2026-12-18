@@ -622,3 +622,51 @@ def test_source_map_holds_records_not_fields():
     assert len(doc._source_lines) < 110
     last = list(doc.records())[-1]
     assert doc.source_of(last.element.find("astCat")).line == 104
+
+
+# ----------------------------------------------------------------------
+# binary file objects, and libxml2's limits
+
+
+def test_read_binary_file_objects(tmp_path):
+    import io
+    for name in ("319.psv", "obs_v2022.xml"):
+        path = INPUT_DIR / name
+        expected = ades.read(path)
+        with open(path, "rb") as f:
+            from_file = ades.read(f)
+        from_stream = ades.read(io.BytesIO(path.read_bytes()))
+        for doc in (from_file, from_stream):
+            assert doc.format == expected.format
+            assert [r.fields for r in doc.records()] == [r.fields for r in expected.records()]
+    utf16 = tmp_path / "utf16.psv"
+    utf16.write_bytes((INPUT_DIR / "319.psv").read_text().encode("utf-16-le"))
+    with open(utf16, "rb") as f:
+        assert ades.read(f, encoding="utf-16-le").format == "psv"
+
+
+def test_read_refuses_text_file_objects_and_other_reads():
+    import io
+    with open(INPUT_DIR / "319.psv") as f:
+        with pytest.raises(TypeError, match="binary mode"):
+            ades.read(f)
+    with pytest.raises(TypeError, match="binary mode"):
+        ades.read(io.StringIO("# version=2022\n"))
+
+    class Odd:
+        def read(self):
+            return 42
+
+    with pytest.raises(TypeError, match="must return bytes, not int"):
+        ades.read(Odd())
+    with pytest.raises(TypeError, match="binary file object, not int"):
+        ades.read(42)
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("<ades version='2022'>" + "<a>" * 300 + "</a>" * 300 + "</ades>", "Excessive depth"),
+    ("<ades version='2022'><x>" + "a" * 10_000_001 + "</x></ades>", "Text node too long"),
+])
+def test_libxml2_limits_apply(text, reason):
+    with pytest.raises(ades.AdesError, match=reason):
+        ades.read(text)

@@ -20,7 +20,7 @@ import io
 import os
 import types
 from dataclasses import dataclass
-from typing import Dict, Iterator, List, Optional, Tuple, Union
+from typing import BinaryIO, Dict, Iterator, List, Optional, Tuple, Union
 
 from lxml import etree
 
@@ -277,16 +277,18 @@ class AdesDocument:
 
 
 def read(
-    source: Union[str, bytes, os.PathLike],
+    source: Union[str, bytes, os.PathLike, BinaryIO],
     *,
     format: Optional[str] = None,
     encoding: Optional[str] = None,
 ) -> AdesDocument:
     """Read an ADES document from memory or from a file.
 
-    source: the document as str or bytes, or the path of a file as an
-        os.PathLike such as pathlib.Path.  A str is always the document
-        itself, never a file name.
+    source: the document as str or bytes; the path of a file as an
+        os.PathLike such as pathlib.Path; or a binary file object, anything
+        whose read() returns bytes, such as an upload a web framework
+        hands over or a file opened with "rb".  It is read to its end.  A
+        str is always the document itself, never a file name.
     format: "xml" or "psv"; None detects it from the first character that
         is not blank: "<" for XML, "#" for PSV (whose first line is
         "# version=...").  Anything else is refused: pass format.
@@ -312,9 +314,22 @@ def read(
     if isinstance(source, os.PathLike):
         with open(source, "rb") as f:
             source = f.read()
+    elif not isinstance(source, (str, bytes)) and callable(getattr(source, "read", None)):
+        data = source.read()
+        if isinstance(data, str):
+            raise TypeError(
+                "source is a text file object; open the file in binary mode ('rb'), "
+                "so that read() can tell its encoding"
+            )
+        if not isinstance(data, (bytes, bytearray, memoryview)):
+            raise TypeError(
+                "source.read() must return bytes, not " + type(data).__name__
+            )
+        source = bytes(data)
     elif not isinstance(source, (str, bytes)):
         raise TypeError(
-            "source must be str, bytes or os.PathLike, not " + type(source).__name__
+            "source must be str, bytes, os.PathLike or a binary file object, not "
+            + type(source).__name__
         )
 
     first = _first_character(source, encoding)

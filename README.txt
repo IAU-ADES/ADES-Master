@@ -1,5 +1,6 @@
 17-Dec-2026 - Added `ades.read()`, to read ADES XML or PSV in memory (issue #103, step 2)
-       # doc = ades.read(source) takes the document as str or bytes, or a pathlib.Path
+       # doc = ades.read(source) takes the document as str or bytes, a pathlib.Path,
+       #   or a binary file object
        # XML or PSV is detected from the first character that is not blank ('<' or '#'),
        #   or set with format=
        # doc.records() yields each observation, with its type, its fields as strings,
