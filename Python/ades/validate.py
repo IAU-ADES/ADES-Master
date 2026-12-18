@@ -67,22 +67,6 @@ def main():
     convertutility.call_with_files(call, args)
 
 
-class _CallableModule(sys.modules[__name__].__class__):
-    """ades.validate(doc, schema="submit") calls ades.validator.validate.
-
-    This module is also ades.validate, the name under which the in-memory
-    validator is offered; validate.validate() above is unchanged.
-    """
-
-    def __call__(self, document, schema="submit", **kwargs):
-        from ades.validator import validate as validate_document
-
-        return validate_document(document, schema, **kwargs)
-
-
-sys.modules[__name__].__class__ = _CallableModule
-
-
 # -------------------------------------------------------------------
 if __name__ == '__main__':
     main()

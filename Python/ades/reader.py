@@ -16,8 +16,10 @@ observations are valid ADES is left to validation.  See doc/python-api.md.
 from __future__ import annotations
 
 import codecs
+import datetime
 import io
 import os
+import re
 import types
 from dataclasses import dataclass
 from typing import BinaryIO, Dict, Iterator, List, Optional, Tuple, Union
@@ -45,6 +47,33 @@ _BOMS = (
 )
 
 _BLANK = " \t\r\n\ufeff"
+
+
+_TIME = re.compile(r"^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d+))?Z$")
+
+
+def _parse_time(text: str) -> datetime.datetime:
+    """An ADES time, yyyy-mm-ddThh:mm:ss(.s+)Z, as an aware UTC datetime.
+
+    Raises ValueError, saying why, for anything else; for a leap second
+    (ss = 60), which datetime cannot represent; and for a fraction finer
+    than a microsecond, which it would lose.
+    """
+    match = _TIME.match(text)
+    if not match:
+        raise ValueError("not an ADES time, yyyy-mm-ddThh:mm:ss(.s+)Z")
+    year, month, day, hour, minute, second, fraction = match.groups()
+    fraction = fraction or ""
+    if len(fraction) > 6 and fraction[6:].strip("0"):
+        raise ValueError("finer than a microsecond, which datetime cannot hold")
+    if second == "60":
+        raise ValueError("a leap second, which datetime cannot represent")
+    try:
+        return datetime.datetime(
+            int(year), int(month), int(day), int(hour), int(minute), int(second),
+            int(fraction[:6].ljust(6, "0")), tzinfo=datetime.timezone.utc)
+    except ValueError as e:  # 30 February
+        raise ValueError("not a date: " + str(e)) from None
 
 
 def _ades_tables():

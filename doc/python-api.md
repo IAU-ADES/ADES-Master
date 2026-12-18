@@ -1,7 +1,7 @@
 # Reading and validating ADES from Python
 
 `iau-ades` reads ADES XML and PSV into memory with `ades.read()`, and
-validates it with `ades.validate()`. It is the same code the command-line
+validates it with `ades.validate_document()`. It is the same code the command-line
 converters and validators use, so every tool that reads or validates ADES
 this way does it the same way.
 
@@ -9,7 +9,7 @@ this way does it the same way.
 > can read without losing part of it. That does not mean the document is
 > valid ADES, or acceptable for submission to the MPC: a record may lack
 > required fields, carry impossible values, or be of an unknown type.
-> Validation is a separate step: `ades.validate()`, below.
+> Validation is a separate step: `ades.validate_document()`, below.
 
 ## Install and import
 
@@ -134,47 +134,60 @@ A wrong argument raises `TypeError` (a `source` of the wrong type) or
 ## Validating
 
 ```python
-report = ades.validate(doc, "submit")    # or "general"; doc may also be
-                                          # anything read() takes
-report.ok                                 # True if there is no error
-for issue in report.issues:               # every issue, in file order
-    print(issue)                          # "line 16: Element 'ra': ..."
+report = ades.validate_document(doc, "submit")   # or "general"; doc may also be
+                                                  # anything read() takes
+report.ok                     # True if the document has no error
+report.error_count            # errors in the whole document
+for issue in report.issues:   # the issues, in file order
+    print(issue)              # "line 16: Element 'ra': ..."
 ```
 
 - **Schemas.** `"submit"` is for submissions to the MPC; `"general"` for
   observations it has processed. Both are the XSDs built from
-  `adesmaster.xml`, as `valsubmit.py` and `valgeneral.py` use; the errors
-  are the same, as the tests check for every test input.
-- **Every error is reported**, not only the first, so a submitter can fix
-  everything at once. `max_issues=N` stops after N, and then
-  `report.truncated` is True.
+  `adesmaster.xml`, as `valsubmit.py` and `valgeneral.py` use, and the
+  schema errors are the same, as the tests check for every test input.
+- **Every error is found**, not only the first, so a submitter can fix
+  everything at once.
+- **`max_reported_issues=N`** reports at most N issues, and then
+  `report.truncated` is True. It limits the report, not the work: every
+  issue is still found, so that `ok`, `error_count` and `warning_count`
+  always describe the whole document.
 - **Versions.** Both schemas are for ADES 2022. A document of another
   version, such as 2017, is read, but its `version` attribute is an error,
-  and so is whatever 2022 does not allow.
+  and so is whatever 2022 does not allow (the `+` sign on `ra` and `dec`
+  among them). v2017 documents cannot be validated as v2017.
 - **Nothing is printed or written**, unlike the command-line validators.
 - A document `read()` refuses raises `AdesError`, as `read()` does.
+- The report is immutable: `issues` is a tuple, and `ok` and the counts
+  are fixed when it is made.
 
 Each `Issue` has:
 
 | Attribute | |
 |---|---|
 | `rule` | `"xsd"` for an error of the schema, or the name of a check below |
+| `code` | for `"xsd"`, libxml2's name for the error, such as `"SCHEMAV_CVC_PATTERN_VALID"`; for a check, its name |
 | `severity` | `"error"` or `"warning"`; warnings leave `report.ok` True |
 | `message` | what is wrong; for `"xsd"`, lxml's message, as the validators print it |
-| `field` | the element concerned: `"ra"`, `"optical"`, `"obsContext"`, `"ades"` |
+| `field` | the element concerned: `"ra"`, `"optical"`, `"obsContext"`, `"ades"`; `{namespace}name` for an element in a namespace |
 | `value` | its text, for a field with a value; otherwise `None` |
 | `record` | the position of the record it belongs to, or `None` |
 | `source` | where it is in the file that was read (see above) |
-| `path` | the element's path in `doc.tree`: `/ades/obsBlock/obsData/optical[3]/ra` |
+| `path` | the element's path in `doc.tree`, as lxml writes it: `/ades/obsBlock/obsData/optical[3]/ra` |
 
 `str(issue)` is `"line 16: Element 'ra': ..."` for PSV, and
 `"record 2, line 40: ..."` for XML, with `warning:` before the message of a
-warning. `report.errors` and `report.warnings` select them.
+warning. `report.errors` and `report.warnings` select the reported issues.
+
+`rule`, the names of the checks and the attributes above are part of the
+API. The `"xsd"` codes and messages come from libxml2, and may change with
+it: filter on `code` rather than `message`.
 
 ### Where a PSV error is
 
 lxml reports errors against the XML a PSV file is converted to, which the
-user never sees. `validate()` reports them in the PSV file instead:
+user never sees. `validate_document()` reports them in the PSV file
+instead:
 
 - an error in a field (`ra` out of range) is on the record's data line;
 - an error in a whole record (a required value left empty) is on the
@@ -187,27 +200,60 @@ user never sees. `validate()` reports them in the PSV file instead:
 ### Checks beyond the XSD
 
 Some rules span more than one field or record, and an XSD cannot express
-them. These are checked in Python. Their issues are **errors under
-`"submit"` and warnings under `"general"`**, and `rule` names them:
+them. These are checked in Python. Each has a kind: **standard**, a rule
+of ADES itself, or **policy**, a rule about what to accept, which a user of
+the package may set differently: a simulation may well have observations
+in the future. `ades.validator.CHECKS` maps each name to its kind.
 
-| Rule | |
-|---|---|
-| `duplicate-obsID` | two records have the same `obsID`. Only under `"general"`: `"submit"` refuses any `obsID`, which the MPC assigns |
-| `obsTime-future` | `obsTime` is later than the time of validation |
-| `obsTime-too-early` | `obsTime` is earlier than `earliest=`, a `datetime` (UTC if it has no time zone) or an ADES time such as `"1801-01-01T00:00:00Z"`. Not checked without it |
+| Rule | Kind | |
+|---|---|---|
+| `duplicate-obsID` | standard | two records have the same `obsID`. Only under `"general"`: `"submit"` refuses any `obsID`, which the MPC assigns |
+| `obsTime-future` | policy | `obsTime` is later than `as_of=`, a `datetime` or an ADES time; now if not given. Give it for results that do not depend on when validation runs |
+| `obsTime-too-early` | policy | `obsTime` is earlier than `earliest=`. Not checked without it |
+
+- All of them run by default; `checks=` chooses: `checks=()` for the
+  schema alone, `checks=["duplicate-obsID"]` for that check alone.
+- Their issues are **errors under `"submit"` and warnings under
+  `"general"`**.
+- A `datetime` without a time zone is taken as UTC, and times are reported
+  in UTC with their fraction of a second.
 
 Other rules are already errors of the schema, under both: a record that
 identifies neither its object (`permID`, `provID` or `artSat`) nor its
 tracklet (`trkSub` or `trkID`); half of an `ra`/`dec` or offset pair; an
 impossible date. `read()` refuses a PSV keyword header naming a field twice.
 
-### `ades.validate`, the function and the module
+### The command-line validators
 
-`ades.validate` is also the module of the `validate.py` command, so code
-that imports it keeps working: `from ades import validate` followed by
-`validate.validate(schemafile, xmlfile)` still validates against an XSD
-file. Calling `ades.validate(doc)` itself calls `validate()` above, which
-also lives at `ades.validator.validate`.
+`valsubmit.py`, `valgeneral.py` and the others validate through the same
+schema code, and report the same schema errors, but they do not run the
+checks above: for a document with a duplicate `obsID`, say, they may
+succeed where `validate_document()` warns. `ades.validate` is still the
+module of the `validate.py` command.
+
+### Accepting a submission
+
+```python
+import ades
+
+def check_submission(data: bytes) -> dict:
+    try:
+        doc = ades.read(data)
+    except ades.AdesError as e:
+        # the file cannot be read without losing part of it
+        return {"accepted": False, "errors": [{"line": e.line, "message": e.message}]}
+    report = ades.validate_document(doc, "submit", max_reported_issues=100)
+    return {
+        "accepted": report.ok,
+        "error_count": report.error_count,
+        "errors": [
+            {"line": i.source.line, "record": i.record, "field": i.field,
+             "rule": i.rule, "code": i.code, "message": i.message}
+            for i in report.errors
+        ],
+        "warnings": [str(i) for i in report.warnings],
+    }
+```
 
 ## Read-only
 
@@ -228,7 +274,7 @@ few places the API is stricter or more forgiving:
 
 ## Threads and large files
 
-Separate calls of `ades.read()` and `ades.validate()` may run in parallel
+Separate calls of `ades.read()` and `ades.validate_document()` may run in parallel
 threads: each thread validates with its own copy of the schemas. A
 document should be used by one thread at a time.
 

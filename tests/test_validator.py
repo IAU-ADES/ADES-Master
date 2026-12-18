@@ -1,4 +1,4 @@
-"""ades.validate(): in-memory validation (#103 step 3)"""
+"""ades.validate_document(): in-memory validation (#103 step 3)"""
 
 import datetime
 import pathlib
@@ -43,26 +43,30 @@ def schema(name):
     return adesutility.getSchemaViaXSLT(adesutility.schemaxslts[name])
 
 
-def readable_xml_inputs():
-    paths = []
-    for path in sorted(INPUT_DIR.glob("*.xml")) + sorted(BAD_DIR.glob("*.xml")):
-        try:
-            ades.read(path)
-        except ades.AdesError:
-            continue
-        paths.append(path)
-    return paths
+# The test inputs read() refuses; every other input is validated below.  A
+# reader regression that refused more would fail test_unreadable_inputs
+# rather than silently test fewer files.
+UNREADABLE = {"doctype.xml", "empty.xml", "empty.psv",
+              "fail_headers.psv", "too_many_fields.psv", "dup_field.psv"}
+XML_INPUTS = sorted(INPUT_DIR.glob("*.xml")) + sorted(BAD_DIR.glob("*.xml"))
+PSV_INPUTS = sorted(INPUT_DIR.glob("*.psv")) + sorted(BAD_DIR.glob("*.psv"))
 
 
-def readable_psv_inputs():
-    paths = []
-    for path in sorted(INPUT_DIR.glob("*.psv")) + sorted(BAD_DIR.glob("*.psv")):
-        try:
-            ades.read(path)
-        except ades.AdesError:
-            continue
-        paths.append(path)
-    return paths
+def _refused(path):
+    try:
+        ades.read(path)
+    except ades.AdesError:
+        return True
+    return False
+
+
+def readable(paths):
+    return [p for p in paths if p.name not in UNREADABLE]
+
+
+def test_unreadable_inputs():
+    refused = {p.name for p in XML_INPUTS + PSV_INPUTS if _refused(p)}
+    assert refused == UNREADABLE
 
 
 # ----------------------------------------------------------------------
@@ -71,44 +75,51 @@ def readable_psv_inputs():
 
 @pytest.mark.parametrize("name", ["submit", "general"])
 def test_valid_psv(name):
-    report = ades.validate(VALID, name)
+    report = ades.validate_document(VALID, name)
     assert report.ok and bool(report)
-    assert report.issues == [] and report.errors == [] and report.warnings == []
+    assert report.issues == () and report.errors == () and report.warnings == ()
     assert report.schema == name
     assert str(report) == ""
 
 
 @pytest.mark.parametrize("name", ["submit", "general"])
 def test_valid_xml(name):
-    report = ades.validate(INPUT_DIR / "obs_v2022.xml", name)
+    report = ades.validate_document(INPUT_DIR / "obs_v2022.xml", name)
     assert report.ok, str(report)
 
 
 def test_takes_a_document_or_what_read_takes():
     doc = ades.read(VALID)
     for document in (doc, VALID, VALID.encode(), INPUT_DIR / "obs_v2022.xml"):
-        assert ades.validate(document).ok
-    assert ades.validate(doc).document is doc
+        assert ades.validate_document(document).ok
+    assert ades.validate_document(doc).document is doc
 
 
 def test_unreadable_document_raises():
     with pytest.raises(ades.AdesError):
-        ades.validate(BAD_DIR / "doctype.xml")
+        ades.validate_document(BAD_DIR / "doctype.xml")
 
 
 def test_bad_arguments():
     with pytest.raises(ValueError, match="schema"):
-        ades.validate(VALID, "strict")
-    with pytest.raises(ValueError, match="max_issues"):
-        ades.validate(VALID, max_issues=0)
+        ades.validate_document(VALID, "strict")
+    for bad in (0, -1, 2.5, "3", True):
+        with pytest.raises(ValueError, match="max_reported_issues"):
+            ades.validate_document(VALID, max_reported_issues=bad)
+    with pytest.raises(ValueError, match="unknown checks"):
+        ades.validate_document(VALID, checks=["obsTime"])
+    with pytest.raises(TypeError, match="iterable"):
+        ades.validate_document(VALID, checks="duplicate-obsID")
+    with pytest.raises(TypeError, match="as_of"):
+        ades.validate_document(VALID, as_of=1700000000)
     with pytest.raises(ValueError, match="earliest"):
-        ades.validate(VALID, earliest="last year")
+        ades.validate_document(VALID, earliest="last year")
 
 
 def test_nothing_is_printed_or_written(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    ades.validate(BAD_DIR / "obs_multiple_errors.xml")
-    ades.validate(HEAD + FIELDS + ROW.replace("215.1", "999.1"))
+    ades.validate_document(BAD_DIR / "obs_multiple_errors.xml")
+    ades.validate_document(HEAD + FIELDS + ROW.replace("215.1", "999.1"))
     assert capsys.readouterr() == ("", "")
     assert list(tmp_path.iterdir()) == []
 
@@ -118,20 +129,23 @@ def test_nothing_is_printed_or_written(tmp_path, monkeypatch, capsys):
 
 
 def test_every_error_is_reported():
-    report = ades.validate(BAD_DIR / "obs_multiple_errors.xml")
+    report = ades.validate_document(BAD_DIR / "obs_multiple_errors.xml")
     assert [(i.field, i.value, i.record, i.source.line) for i in report.issues] == [
         ("ra", "999.589699", 1, 47),
         ("ra", "999.589699", 1, 47),
         ("nStars", "abc", 1, 61),
     ]
     assert all(i.rule == "xsd" and i.severity == "error" for i in report.issues)
+    assert [i.code for i in report.issues] == [
+        "SCHEMAV_CVC_MAXEXCLUSIVE_VALID", "SCHEMAV_CVC_PATTERN_VALID",
+        "SCHEMAV_CVC_DATATYPE_VALID_1_2_1"]
     assert report.issues[0].path == "/ades/obsBlock/obsData/optical[1]/ra"
     assert str(report.issues[2]).startswith("record 1, line 61: Element 'nStars'")
 
 
 def test_psv_field_errors_are_on_their_data_line():
     rows = [ROW, ROW.replace("215.1", "999.1"), ROW, ROW.replace("-10.2", "-91.0")]
-    report = ades.validate(HEAD + FIELDS + "".join(rows))
+    report = ades.validate_document(HEAD + FIELDS + "".join(rows))
     located = [(i.field, i.value, i.record, i.source.line, i.source.header_line)
                for i in report.issues]
     assert ("ra", "999.1", 2, 16, 14) in located
@@ -142,7 +156,7 @@ def test_psv_field_errors_are_on_their_data_line():
 
 def test_psv_lines_past_65535():
     text = HEAD + FIELDS + ROW * 70000 + ROW.replace("215.1", "999.1")
-    (issue, *rest) = ades.validate(text).issues
+    (issue, *rest) = ades.validate_document(text).issues
     assert issue.source.line == 15 + 70000
     assert issue.record == 70001
 
@@ -150,7 +164,7 @@ def test_psv_lines_past_65535():
 def test_psv_missing_field_is_on_the_record_with_its_header():
     """a required value left empty: the record lacks the field"""
     text = HEAD + FIELDS + ROW + ROW.replace("|Gaia2", "|")
-    (issue,) = ades.validate(text).issues
+    (issue,) = ades.validate_document(text).issues
     assert issue.field == "optical"
     assert issue.value is None
     assert (issue.source.line, issue.source.header_line, issue.record) == (16, 14, 2)
@@ -159,49 +173,50 @@ def test_psv_missing_field_is_on_the_record_with_its_header():
 
 def test_psv_context_errors_are_on_the_context_lines():
     text = "# version=2022\n# observatory\n! mpcCode F51\n" + FIELDS + ROW
-    (issue,) = ades.validate(text).issues
+    (issue,) = ades.validate_document(text).issues
     assert issue.field == "obsContext"
     assert issue.record is None
     assert issue.source.line == 2
 
     text = HEAD.replace("! aperture 2.2", "! aperture big") + FIELDS + ROW
-    (issue,) = ades.validate(text).issues
+    (issue,) = ades.validate_document(text).issues
     assert (issue.field, issue.value, issue.source.line) == ("aperture", "big", 12)
 
 
 def test_whole_document_error():
     text = VALID.replace("# version=2022", "# version=2017")
-    (issue,) = ades.validate(text).issues
+    (issue,) = ades.validate_document(text).issues
     assert (issue.field, issue.path, issue.source.line) == ("ades", "/ades", 1)
     assert "'2017'" in issue.message
 
 
 def test_sorted_by_line_and_truncated():
     rows = [ROW.replace("215.1", "999.1")] * 5
-    report = ades.validate(HEAD + FIELDS + "".join(rows))
+    report = ades.validate_document(HEAD + FIELDS + "".join(rows))
     lines = [i.source.line for i in report.issues]
     assert lines == sorted(lines) and len(lines) == 10  # two errors per bad ra
-    short = ades.validate(HEAD + FIELDS + "".join(rows), max_issues=3)
+    short = ades.validate_document(HEAD + FIELDS + "".join(rows), max_reported_issues=3)
     assert short.issues == report.issues[:3]
     assert short.truncated and not report.truncated
-    assert str(short).endswith("(stopped after 3 issues)")
+    assert str(short).endswith("(3 of 10 issues reported)")
+    assert (short.ok, short.error_count, short.warning_count) == (False, 10, 0)
 
 
 # ----------------------------------------------------------------------
 # one code path: the same errors as the command-line validators
 
 
-@pytest.mark.parametrize("path", readable_xml_inputs(), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", readable(XML_INPUTS), ids=lambda p: p.name)
 @pytest.mark.parametrize("name", ["submit", "general"])
 def test_xml_errors_are_those_of_the_validators(path, name):
     expected = valutility.check_schema(name, schema(name), adesutility.readXML(str(path)))
-    report = ades.validate(path, name)
+    report = ades.validate_document(path, name)
     xsd = [i for i in report.issues if i.rule == "xsd"]
     assert sorted((i.source.line, i.message) for i in xsd) == sorted(
         (e.line, e.message) for e in expected.errors)
 
 
-@pytest.mark.parametrize("path", readable_psv_inputs(), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", readable(PSV_INPUTS), ids=lambda p: p.name)
 @pytest.mark.parametrize("name", ["submit", "general"])
 def test_psv_errors_are_those_of_psvtoxml_then_the_validators(path, name, tmp_path):
     converted = tmp_path / "out.xml"
@@ -210,7 +225,7 @@ def test_psv_errors_are_those_of_psvtoxml_then_the_validators(path, name, tmp_pa
     except ades.AdesError:
         pytest.skip("psvtoxml refuses what read() accepts: a byte-order mark")
     expected = valutility.check_schema(name, schema(name), adesutility.readXML(str(converted)))
-    report = ades.validate(path, name)
+    report = ades.validate_document(path, name)
     xsd = [i for i in report.issues if i.rule == "xsd"]
     assert sorted(i.message for i in xsd) == sorted(e.message for e in expected.errors)
     assert all(i.source.line is not None for i in xsd)
@@ -227,7 +242,8 @@ def test_schema_errors_carry_their_path(tmp_path, monkeypatch):
         (47, "/ades/obsBlock/obsData/optical[1]/ra"),
         (61, "/ades/obsBlock/obsData/optical[1]/nStars"),
     ]
-    assert valutility.SchemaError(1, "m") == (1, "m", None)
+    assert result.errors[2][1].type == "SCHEMAV_CVC_DATATYPE_VALID_1_2_1"
+    assert valutility.SchemaError(1, "m") == (1, "m", None, None)
 
 
 # ----------------------------------------------------------------------
@@ -236,21 +252,25 @@ def test_schema_errors_carry_their_path(tmp_path, monkeypatch):
 
 def test_duplicate_obsid_is_a_warning_under_general():
     text = HEAD + GENERAL_FIELDS + general_row("a1") + general_row("b2") + general_row("a1")
-    report = ades.validate(text, "general")
+    report = ades.validate_document(text, "general")
     (issue,) = report.issues
-    assert (issue.rule, issue.severity, issue.field, issue.value) == (
-        "duplicate-obsID", "warning", "obsID", "a1")
+    assert (issue.rule, issue.code, issue.severity, issue.field, issue.value) == (
+        "duplicate-obsID", "duplicate-obsID", "warning", "obsID", "a1")
+    assert issue.path == "/ades/obsBlock/obsData/optical[3]/obsID"
     assert (issue.record, issue.source.line) == (3, 17)
     assert issue.message == "obsID a1 is also that of record 1"
     assert str(issue) == "line 17: warning: obsID a1 is also that of record 1"
-    assert report.ok and report.warnings == [issue]
+    assert report.ok and report.warnings == (issue,)
 
 
 def test_obsid_under_submit_is_an_xsd_error_only():
     text = HEAD + GENERAL_FIELDS + general_row("a1") + general_row("a1")
-    report = ades.validate(text, "submit")
+    report = ades.validate_document(text, "submit")
     assert {i.rule for i in report.issues} == {"xsd"}
     assert [i.source.line for i in report.issues] == [15, 16]
+
+
+AS_OF = "2025-01-01T00:00:00Z"
 
 
 @pytest.fixture
@@ -263,28 +283,43 @@ def now(monkeypatch):
 @pytest.mark.parametrize("name, severity", [("submit", "error"), ("general", "warning")])
 def test_obstime_in_the_future(now, name, severity):
     future = ROW.replace("2023-07-06T00:17:43.77Z", "2025-01-01T00:00:00.5Z")
-    report = ades.validate(HEAD + FIELDS + ROW + future, name)
+    report = ades.validate_document(HEAD + FIELDS + ROW + future, name)
     (issue,) = report.issues
     assert (issue.rule, issue.severity, issue.source.line) == ("obsTime-future", severity, 16)
+    assert issue.message == ("obsTime 2025-01-01T00:00:00.5Z is later than "
+                             "2025-01-01T00:00:00Z")
     assert report.ok == (severity == "warning")
+
+
+def test_as_of_makes_validation_reproducible():
+    text = HEAD + FIELDS + ROW
+    assert ades.validate_document(text, as_of="2023-07-06T00:17:43.77Z").ok
+    (issue,) = ades.validate_document(text, as_of="2023-07-06T00:17:43.76Z").issues
+    assert issue.rule == "obsTime-future"
+    plus_two = datetime.timezone(datetime.timedelta(hours=2))
+    as_of = datetime.datetime(2023, 7, 6, 2, 17, 43, 760000, plus_two)
+    (issue,) = ades.validate_document(text, as_of=as_of).issues
+    assert issue.message.endswith("is later than 2023-07-06T00:17:43.76Z")
 
 
 @pytest.mark.parametrize("earliest", [
     "2023-07-06T00:17:43.78Z",
     datetime.datetime(2023, 7, 6, 0, 17, 43, 780000),
     datetime.datetime(2023, 7, 6, 0, 17, 43, 780000, tzinfo=datetime.timezone.utc),
-])
+    datetime.datetime(2023, 7, 5, 19, 17, 43, 780000,
+                      tzinfo=datetime.timezone(datetime.timedelta(hours=-5))),
+], ids=["str", "naive", "utc", "minus-5h"])
 def test_obstime_too_early(now, earliest):
-    (issue,) = ades.validate(VALID, earliest=earliest).issues[:1]
+    (issue,) = ades.validate_document(VALID, earliest=earliest).issues[:1]
     assert issue.rule == "obsTime-too-early"
     assert issue.message == (
-        "obsTime 2023-07-06T00:17:43.77Z is earlier than 2023-07-06T00:17:43Z")
-    assert ades.validate(VALID, earliest="2023-07-06T00:17:43.77Z").ok
+        "obsTime 2023-07-06T00:17:43.77Z is earlier than 2023-07-06T00:17:43.78Z")
+    assert ades.validate_document(VALID, earliest="2023-07-06T00:17:43.77Z").ok
 
 
 def test_obstime_malformed_is_left_to_the_xsd(now):
     bad = ROW.replace("2023-07-06T00:17:43.77Z", "2023-02-30T00:00:00Z")
-    report = ades.validate(HEAD + FIELDS + bad, earliest="2000-01-01T00:00:00Z")
+    report = ades.validate_document(HEAD + FIELDS + bad, earliest="2000-01-01T00:00:00Z")
     assert {i.rule for i in report.issues} == {"xsd"}
 
 
@@ -297,34 +332,125 @@ def test_obstime_malformed_is_left_to_the_xsd(now):
 @pytest.mark.parametrize("name", ["submit", "general"])
 def test_rules_the_xsd_already_enforces(fields, row, name):
     """decision 9 rules the schema enforces: errors under both schemas"""
-    report = ades.validate(HEAD + fields + "\n" + row + "\n", name)
+    report = ades.validate_document(HEAD + fields + "\n" + row + "\n", name)
     assert not report.ok
     assert {i.rule for i in report.issues} == {"xsd"}
     assert {i.source.line for i in report.issues} == {15}
 
 
-def test_check_names():
-    assert set(validator.CHECKS) == {"duplicate-obsID", "obsTime"}
+def test_checks():
+    assert dict(validator.CHECKS) == {
+        "duplicate-obsID": "standard",
+        "obsTime-future": "policy",
+        "obsTime-too-early": "policy",
+    }
+    with pytest.raises(TypeError):
+        validator.CHECKS["mine"] = "policy"
+
+
+def test_choosing_checks():
+    text = (HEAD + GENERAL_FIELDS + general_row("a1")
+            + general_row("a1", "2093-01-01T00:00:00Z"))
+    def rules(**kwargs):
+        report = ades.validate_document(text, "general", **kwargs)
+        return [i.rule for i in report.issues], report.checks
+    assert rules() == (["duplicate-obsID", "obsTime-future"], tuple(validator.CHECKS))
+    assert rules(checks=()) == ([], ())
+    assert rules(checks=["obsTime-future"]) == (["obsTime-future"], ("obsTime-future",))
+    standard = [name for name, kind in validator.CHECKS.items() if kind == "standard"]
+    assert rules(checks=standard) == (["duplicate-obsID"], ("duplicate-obsID",))
+
+
+def test_validity_does_not_depend_on_how_many_issues_are_reported():
+    """an early warning and a later error: truncating to the warning must not
+    make the document valid"""
+    text = (HEAD + GENERAL_FIELDS + general_row("a1") + general_row("a1")
+            + general_row("b2").replace("215.1", "999.1"))
+    full = ades.validate_document(text, "general")
+    assert [i.severity for i in full.issues] == ["warning", "error", "error"]
+    for limit in (None, 1, 2, 3, 4):
+        report = ades.validate_document(text, "general", max_reported_issues=limit)
+        assert (report.ok, bool(report)) == (False, False)
+        assert (report.error_count, report.warning_count) == (2, 1)
+        assert report.truncated == (limit is not None and limit < 3)
+        assert report.issues == full.issues[:limit]
+
+
+def test_report_is_immutable():
+    report = ades.validate_document(HEAD + FIELDS + ROW.replace("215.1", "999.1"))
+    assert isinstance(report.issues, tuple)
+    with pytest.raises(AttributeError):
+        report.ok = True
+    with pytest.raises(AttributeError):
+        report.issues.clear()
+    import dataclasses
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        report.issues[0].message = "fine"
+
+
+@pytest.mark.parametrize("xml, path, field", [
+    ('<ades version="2022" xmlns:foo="urn:x"><obsBlock><obsContext/><obsData>'
+     "<optical><foo:ra>1</foo:ra></optical></obsData></obsBlock></ades>",
+     "/ades/obsBlock/obsData/optical/foo:ra", "{urn:x}ra"),
+    ('<ades version="2022"><obsBlock><obsContext/><obsData>'
+     '<optical><ra xmlns="urn:y">1</ra></optical></obsData></obsBlock></ades>',
+     "/ades/obsBlock/obsData/optical/*", "{urn:y}ra"),
+], ids=["prefixed", "default-namespace"])
+def test_namespaced_elements_are_located(xml, path, field):
+    issue = [i for i in ades.validate_document(xml, checks=()).issues if i.path == path][0]
+    assert (issue.field, issue.value, issue.record) == (field, "1", 1)
+
+
+def test_paths_are_lxmls():
+    """the path index gives what getpath() does, for every element of every input"""
+    for path in readable(XML_INPUTS + PSV_INPUTS):
+        tree = ades.read(path).tree
+        paths = validator._Paths(tree)
+        for element in tree.iter():
+            if isinstance(element.tag, str):
+                expected = tree.getpath(element)
+                assert paths.path_of(element) == expected
+                assert paths.find(expected) == (element, True)
+
+
+@pytest.mark.parametrize("kind", ["duplicate-obsID", "obsTime-future", "xsd"])
+def test_many_issues_are_linear(kind):
+    """20,000 issues of each kind: well under the time of a quadratic search"""
+    import time
+
+    n = 20000
+    if kind == "duplicate-obsID":
+        text = HEAD + GENERAL_FIELDS + general_row("same") * n
+    elif kind == "obsTime-future":
+        text = HEAD + FIELDS + ROW.replace("2023-", "2093-") * n
+    else:
+        text = HEAD + FIELDS + ROW.replace("-10.2", "-91.0") * n
+    doc = ades.read(text)
+    start = time.perf_counter()
+    report = ades.validate_document(doc, "general")
+    elapsed = time.perf_counter() - start
+    assert report.error_count + report.warning_count >= n - 1
+    assert elapsed < 20
 
 
 # ----------------------------------------------------------------------
-# the name ades.validate
+# names
 
 
-def test_ades_validate_is_also_the_validate_module(tmp_path, monkeypatch):
+def test_ades_validate_is_still_the_validate_module(tmp_path, monkeypatch):
     import ades.validate as module
     from ades import validate
 
-    assert validate is module is ades.validate
-    assert validate(VALID).ok
+    assert validate is module
+    assert not callable(module)
     monkeypatch.chdir(tmp_path)
-    # the validate.py command's function is unchanged
     result = validate.validate(str(TESTS_DIR.parent / "xsd" / "submit.xsd"),
                                str(INPUT_DIR / "obs_v2022.xml"), report=False)
     assert result.ok
 
 
 def test_package_exports():
+    assert ades.validate_document is validator.validate_document
     assert ades.Issue is validator.Issue
     assert ades.ValidationReport is validator.ValidationReport
     with pytest.raises(AttributeError):
@@ -337,9 +463,9 @@ def test_package_exports():
 
 def test_concurrent_validation():
     texts = [HEAD + FIELDS + ROW.replace("215.1", "{}.5".format(300 + 10 * n)) for n in range(8)]
-    expected = [[str(i) for i in ades.validate(text).issues] for text in texts]
+    expected = [[str(i) for i in ades.validate_document(text).issues] for text in texts]
     with ThreadPoolExecutor(8) as pool:
         results = list(pool.map(
-            lambda n: [str(i) for i in ades.validate(texts[n % 8]).issues], range(200)))
+            lambda n: [str(i) for i in ades.validate_document(texts[n % 8]).issues], range(200)))
     assert results == [expected[n % 8] for n in range(200)]
     assert any(expected) and not all(expected)
