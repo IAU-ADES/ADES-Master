@@ -10,15 +10,6 @@
 # This impolementaiton uses lxml, which is not part of
 # the default python installation and so must
 # be installed separately. 
-#
-#
-# __future__ imports for Python 3 compliance in Python 2
-# 
-from __future__ import absolute_import, division, print_function
-from __future__ import unicode_literals
-#
-# end of __future__ imports
-#
 
 #
 # Use the names XMLTree and XMLElement to easily find
