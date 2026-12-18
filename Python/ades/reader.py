@@ -9,17 +9,18 @@
 
 PSV is converted into the same XML tree that psvtoxml writes, so both
 formats are read the same way.  The reader checks only what it needs to
-build that tree; whether the observations are valid ADES is left to
-validation.
+build that tree without losing anything the file says; whether the
+observations are valid ADES is left to validation.  See doc/python-api.md.
 """
 
 from __future__ import annotations
 
+import codecs
 import io
 import os
 import types
 from dataclasses import dataclass
-from typing import Dict, Iterator, List, Optional, Union
+from typing import Dict, Iterator, List, Optional, Tuple, Union
 
 from lxml import etree
 
@@ -27,34 +28,49 @@ from ades.errors import AdesError
 
 __all__ = ["read", "AdesDocument", "Record", "ObsContext", "Source", "RECORD_TYPES"]
 
-#: The observation record types ADES defines.
+#: The observation record types ADES defines: the children of obsData in
+#: adesmaster.xml (a test checks that they agree).
 RECORD_TYPES = ("optical", "offset", "occultation", "radar")
-
-# Children of <ades> that are not observation records: obsBlock holds
-# records, and the stand-alone residuals refer to records elsewhere.
-_NOT_RECORDS = ("obsBlock", "opticalResidual", "radarResidual")
 
 _FORMATS = ("xml", "psv")
 
+# UTF-32 first: its little-endian mark starts with UTF-16's
 _BOMS = (
-    (b"\xef\xbb\xbf", "utf-8"),
-    (b"\xff\xfe", "utf-16"),
-    (b"\xfe\xff", "utf-16"),
+    (codecs.BOM_UTF32_LE, "utf-32"),
+    (codecs.BOM_UTF32_BE, "utf-32"),
+    (codecs.BOM_UTF8, "utf-8-sig"),
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
 )
+
+_BLANK = " \t\r\n\ufeff"
+
+
+def _ades_tables():
+    from ades import adesutility
+
+    allowed = adesutility.getAdesTables()[0]
+    records = set(allowed["obsData"])
+    # children of <ades> other than obsBlock and the observation records:
+    # the stand-alone residuals
+    residuals = tuple(t for t in allowed["ades"] if t != "obsBlock" and t not in records)
+    return records, residuals
 
 
 @dataclass(frozen=True)
 class Source:
     """Where something is in the file that was read.
 
-    line is the 1-based line of the file; record is the 1-based position
+    line is the 1-based line of the file.  record is the 1-based position
     of the observation record in the file, or None for anything that is
-    not part of one.
+    not part of one.  header_line, for a PSV record, is the line of the
+    keyword header naming its fields.
     """
 
     format: str
     line: Optional[int]
     record: Optional[int] = None
+    header_line: Optional[int] = None
 
     def __str__(self) -> str:
         line = "line {}".format(self.line) if self.line is not None else "unknown line"
@@ -103,15 +119,22 @@ class ObsContext:
 
 
 class Record:
-    """One observation record, of a type in RECORD_TYPES.
+    """One observation record, or one stand-alone residual.
 
-    A record of an unknown type is still returned, with its tag as its
-    type, so that nothing in the file is skipped; validation rejects it.
+    type is the record's element name: one of RECORD_TYPES for an
+    observation.  A record of an unknown type is still returned, with its
+    tag as its type, so that nothing in the file is skipped; validation
+    rejects it.
 
     fields maps each field name to its value as written, a string: the
-    reader converts nothing.  A field written twice keeps its first
-    value (validation rejects the file).  A field holding other elements,
-    which ADES allows only in localUse, is not in fields: use element.
+    reader converts nothing.  If an XML record has a field twice, fields
+    holds the first and element holds both (validation rejects the file);
+    a PSV header naming a field twice is refused by read().  A field
+    holding other elements, which ADES allows only in localUse, is not in
+    fields: use element.
+
+    A Record is a snapshot taken when it is created: changing element
+    does not change fields.
     """
 
     __slots__ = ("type", "fields", "context", "source", "element")
@@ -143,24 +166,31 @@ class Record:
 
 
 class AdesDocument:
-    """An ADES document read into memory.
+    """An ADES document read into memory: a read-only view of it.
 
     tree is the lxml ElementTree, the same one psvtoxml would write for a
     PSV file.  format is "xml" or "psv", and version the version the file
     declares.
+
+    The tree is there to be read.  Changing it is not supported: records,
+    record numbers and sources describe the file as it was read, and may
+    not follow a changed tree.
     """
 
-    def __init__(self, tree, format: str, source_lines: Optional[dict] = None):
+    def __init__(self, tree, format: str, source_lines: Optional[dict] = None,
+                 header_lines: Optional[dict] = None):
         self.tree = tree
         self.format = format
         self.version: Optional[str] = tree.getroot().get("version")
-        # PSV: element -> PSV line.  XML uses each element's sourceline.
+        # PSV: element -> PSV line, for the elements PSVParser recorded; a
+        # record's fields take its line.  XML uses each element's sourceline.
         self._source_lines = source_lines
+        self._header_lines = header_lines or {}
         self._record_numbers: Optional[dict] = None
 
-    def _record_elements(self) -> Iterator:
-        root = self.tree.getroot()
-        for child in root:
+    def _record_elements(self) -> Iterator[Tuple[object, object]]:
+        record_types, residuals = _ades_tables()
+        for child in self.tree.getroot():
             if not isinstance(child.tag, str):
                 continue
             if child.tag == "obsBlock":
@@ -168,13 +198,18 @@ class AdesDocument:
                     for element in data:
                         if isinstance(element.tag, str):
                             yield element, child
-            elif child.tag not in _NOT_RECORDS:
+            elif child.tag not in residuals:
                 yield child, None
 
     def _line(self, element) -> Optional[int]:
-        if self._source_lines is not None:
-            return self._source_lines.get(element)
-        return element.sourceline
+        if self._source_lines is None:
+            return element.sourceline
+        while element is not None:
+            line = self._source_lines.get(element)
+            if line is not None:
+                return line
+            element = element.getparent()
+        return None
 
     def _record_number(self, element) -> Optional[int]:
         if self._record_numbers is None:
@@ -188,9 +223,17 @@ class AdesDocument:
             element = element.getparent()
         return None
 
+    def _header_line(self, element) -> Optional[int]:
+        while element is not None:
+            if element in self._header_lines:
+                return self._header_lines[element]
+            element = element.getparent()
+        return None
+
     def source_of(self, element) -> Source:
         """Where an element of tree came from in the file that was read."""
-        return Source(self.format, self._line(element), self._record_number(element))
+        return Source(self.format, self._line(element), self._record_number(element),
+                      self._header_line(element))
 
     def records(self) -> Iterator[Record]:
         """Every observation record, in file order."""
@@ -201,7 +244,20 @@ class AdesDocument:
                 if block not in contexts:
                     contexts[block] = self._context(block)
                 context = contexts[block]
-            yield Record(element, context, Source(self.format, self._line(element), number))
+            source = Source(self.format, self._line(element), number,
+                            self._header_lines.get(element))
+            yield Record(element, context, source)
+
+    def residuals(self) -> Iterator[Record]:
+        """Every stand-alone residual (opticalResidual, radarResidual), in file order.
+
+        These are not observations: they refer to observations reported
+        elsewhere, so records() leaves them out.
+        """
+        _, residuals = _ades_tables()
+        for element in self.tree.getroot():
+            if element.tag in residuals:
+                yield Record(element, None, Source(self.format, self._line(element)))
 
     def contexts(self) -> Iterator[ObsContext]:
         """The obsContext of each obsBlock, in file order."""
@@ -231,18 +287,24 @@ def read(
     source: the document as str or bytes, or the path of a file as an
         os.PathLike such as pathlib.Path.  A str is always the document
         itself, never a file name.
-    format: "xml" or "psv"; None detects it: XML if the first character
-        that is not blank is "<", otherwise PSV.
-    encoding: of bytes and files.  None means UTF-8, with or without a
-        byte-order mark; an XML file may also declare its own encoding.
+    format: "xml" or "psv"; None detects it from the first character that
+        is not blank: "<" for XML, "#" for PSV (whose first line is
+        "# version=...").  Anything else is refused: pass format.
+    encoding: of bytes and files.  None means UTF-8, or UTF-16 or UTF-32
+        with a byte-order mark; an XML file may also declare its own
+        encoding.  Nothing is guessed: pass encoding for anything else.
 
     XML is parsed without loading DTDs, expanding entities or using the
     network, and a document with a DOCTYPE is refused: ADES has no use
     for one.
 
-    Raises AdesError, with the line where possible, when no ADES tree can
-    be built from source.  Whether the tree is valid ADES is left to
-    validation.
+    PSV that would lose data on its way into the tree is refused: a field
+    named twice in a keyword header, or a keyword header with no data
+    rows.
+
+    Raises AdesError, with the line where possible, when the document
+    cannot be read without losing part of it.  Success does not mean the
+    document is valid ADES: that is for validation.
     """
     if format is not None and format not in _FORMATS:
         raise ValueError("format must be one of {}, not {!r}".format(_FORMATS, format))
@@ -255,78 +317,97 @@ def read(
             "source must be str, bytes or os.PathLike, not " + type(source).__name__
         )
 
-    if _is_blank(source, encoding):
+    first = _first_character(source, encoding)
+    if first is None:
         raise AdesError("the document is empty")
     if format is None:
-        format = _detect_format(source, encoding)
+        if first == "<":
+            format = "xml"
+        elif first == "#":
+            format = "psv"
+        else:
+            message = (
+                "cannot tell whether the document is XML or PSV: it starts with {!r}, "
+                "not '<' or '#'; pass format, or encoding if it is not UTF-8"
+            ).format(first)
+            raise AdesError(_with_file_hint(message, source))
     if format == "xml":
         return _read_xml(source, encoding)
     return _read_psv(source, encoding)
 
 
-def _is_blank(source: Union[str, bytes], encoding: Optional[str]) -> bool:
-    if isinstance(source, bytes):
-        if source.strip(b" \t\r\n"):
-            # a UTF-16 document without a byte-order mark would need decoding
-            source = _decode(source, encoding, errors="replace")
-        else:
-            return True
-    return not source.lstrip("\ufeff \t\r\n")
+def _with_file_hint(message: str, source: Union[str, bytes]) -> str:
+    """Add a hint for a file name passed as a str"""
+    if isinstance(source, str) and "\n" not in source.strip():
+        message += "; to read a file, pass a path such as pathlib.Path(...)"
+    return message
 
 
-def _detect_format(source: Union[str, bytes], encoding: Optional[str]) -> str:
-    head = source[:4096]
-    if isinstance(head, bytes):
-        head = _decode(head, encoding, errors="replace")
-    return "xml" if head.lstrip("\ufeff \t\r\n").startswith("<") else "psv"
+def _encoding_of(data: bytes, encoding: Optional[str]) -> str:
+    if encoding is not None:
+        return encoding
+    for bom, bom_encoding in _BOMS:
+        if data.startswith(bom):
+            return bom_encoding
+    return "utf-8"
 
 
-def _decode(data: bytes, encoding: Optional[str], errors: str = "strict") -> str:
-    if encoding is None:
-        encoding = "utf-8"
-        for bom, bom_encoding in _BOMS:
-            if data.startswith(bom):
-                encoding = bom_encoding
-                break
-    text = data.decode(encoding, errors)
-    return text[1:] if text.startswith("\ufeff") else text
+def _first_character(source: Union[str, bytes], encoding: Optional[str]) -> Optional[str]:
+    """The first character that is not blank, or None if there is none.
+
+    Bytes are decoded only as far as that character.
+    """
+    if isinstance(source, str):
+        text = source.lstrip(_BLANK)
+        return text[0] if text else None
+    decoder = codecs.getincrementaldecoder(_encoding_of(source, encoding))(errors="replace")
+    chunk = 65536
+    for start in range(0, len(source), chunk):
+        text = decoder.decode(source[start:start + chunk]).lstrip(_BLANK)
+        if text:
+            return text[0]
+    text = decoder.decode(b"", final=True).lstrip(_BLANK)
+    return text[0] if text else None
+
+
+def _line_after(text: str) -> int:
+    """The line number of the character that follows text"""
+    return text.replace("\r\n", "\n").replace("\r", "\n").count("\n") + 1
 
 
 def _read_psv(source: Union[str, bytes], encoding: Optional[str]) -> AdesDocument:
     if isinstance(source, bytes):
+        codec = _encoding_of(source, encoding)
         try:
-            text = _decode(source, encoding)
+            text = source.decode(codec)
         except UnicodeDecodeError as e:
+            before = source[: e.start].decode(codec, errors="replace")
             raise AdesError(
                 "cannot decode PSV as {}: {}".format(encoding or "UTF-8", e.reason),
-                line=source[: e.start].count(b"\n") + 1,
+                line=_line_after(before),
             ) from None
     else:
-        text = source[1:] if source.startswith("\ufeff") else source
+        text = source
+    text = text.lstrip("\ufeff")
 
     # imported here, not at the top: `import ades` imports this module, and
     # `python -m ades.psvtoxml` warns if ades.psvtoxml is already imported
     from ades.psvtoxml import PSVParser
 
     source_lines: dict = {}
-    parser = PSVParser(sourceMap=source_lines)
+    header_lines: dict = {}
+    parser = PSVParser(sourceMap=source_lines, headerLines=header_lines, strict=True)
     # read lines the way psvtoxml does, from a file opened in text mode
     try:
         for line in io.StringIO(text, newline=None):
             parser.feed(line[:-1] if line.endswith("\n") else line)
         tree = parser.finish()
     except AdesError as e:
-        if isinstance(source, str) and _looks_like_a_file_name(source):
-            e.message += "; to read a file, pass a path such as pathlib.Path({!r})".format(
-                source
-            )
+        if e.line == 1:
+            e.message = _with_file_hint(e.message, source)
             e.args = (e.message,)
         raise
-    return AdesDocument(tree, "psv", source_lines)
-
-
-def _looks_like_a_file_name(text: str) -> bool:
-    return "\n" not in text and len(text) < 4096 and os.path.isfile(text)
+    return AdesDocument(tree, "psv", source_lines, header_lines)
 
 
 def _read_xml(source: Union[str, bytes], encoding: Optional[str]) -> AdesDocument:
@@ -351,13 +432,19 @@ def _read_xml(source: Union[str, bytes], encoding: Optional[str]) -> AdesDocumen
     tree = root.getroottree()
     if tree.docinfo.doctype or tree.docinfo.internalDTD is not None:
         raise AdesError("XML with a DOCTYPE is not accepted: ADES does not use one",
-                        line=_line_of(data, b"<!DOCTYPE"))
+                        line=_doctype_line(data, tree.docinfo.encoding))
     if root.tag != "ades":
         raise AdesError("the root element is <{}>, not <ades>".format(root.tag),
                         line=root.sourceline)
     return AdesDocument(tree, "xml")
 
 
-def _line_of(data: bytes, text: bytes) -> Optional[int]:
-    position = data.find(text)
-    return data[:position].count(b"\n") + 1 if position >= 0 else None
+def _doctype_line(data: bytes, encoding: Optional[str]) -> Optional[int]:
+    try:
+        text = data.decode(encoding or "utf-8", errors="replace")
+    except LookupError:
+        return None
+    position = text.find("<!DOCTYPE")
+    if position < 0:
+        return None
+    return _line_after(text[:position])

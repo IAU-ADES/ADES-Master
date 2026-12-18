@@ -184,7 +184,7 @@ def test_psv_sources_of_every_element():
     assert doc.source_of(root).line == 1
     assert doc.source_of(root.find("obsBlock/obsContext/observatory/mpcCode")).line == 3
     second = list(doc.records())[1]
-    assert doc.source_of(second.element.find("ra")) == ades.Source("psv", 6, 2)
+    assert doc.source_of(second.element.find("ra")) == ades.Source("psv", 6, 2, 4)
     assert list(doc.contexts())[0].source.line == 2
 
 
@@ -330,3 +330,295 @@ def test_errors_are_runtime_errors():
     """callers catching RuntimeError, as before AdesError, keep working"""
     with pytest.raises(RuntimeError):
         ades.read(BAD_DIR / "too_many_fields.psv")
+
+
+# ----------------------------------------------------------------------
+# review of #107: nothing in the file is lost on the way into the tree
+
+
+def test_psv_field_named_twice_is_refused():
+    """dict(zip(header, row)) would keep the second value and hide the first"""
+    text = PSV_HEAD + "permID|mode|stn|obsTime|ra|dec|astCat|ra\n" + PSV_ROW.rstrip() + "|999.9\n"
+    with pytest.raises(ades.AdesError) as excinfo:
+        ades.read(text)
+    assert excinfo.value.line == 4
+    assert "more than once: ra" in excinfo.value.message
+
+
+@pytest.mark.parametrize(
+    "text, line",
+    [
+        (PSV_HEAD + PSV_FIELDS + PSV_ROW + PSV_FIELDS, 6),
+        (PSV_HEAD + PSV_FIELDS, 4),
+        ("# version=2022\n" + PSV_FIELDS, 2),
+    ],
+    ids=["after-data", "in-block", "outside-block"],
+)
+def test_psv_keyword_header_without_data_is_refused(text, line):
+    with pytest.raises(ades.AdesError) as excinfo:
+        ades.read(text)
+    assert excinfo.value.line == line
+    assert "no data rows" in excinfo.value.message
+
+
+def test_psv_version_only():
+    """an empty document of a known version: read, and left to validation"""
+    doc = ades.read("# version=2022\n")
+    assert doc.version == "2022"
+    assert list(doc.records()) == []
+
+
+def test_psv_context_without_data_is_kept():
+    """kept in the tree, where validation sees the obsBlock has no obsData"""
+    doc = ades.read(PSV_HEAD)
+    assert list(doc.records()) == []
+    (context,) = doc.contexts()
+    assert context.get("observatory", "mpcCode") == "F51"
+    assert doc.tree.getroot().find("obsBlock/obsData") is None
+
+
+def test_psv_short_row_leaves_trailing_fields_absent():
+    """fewer values than the header names: the missing fields are absent,
+    as empty values are (current behaviour, kept)"""
+    (record,) = ades.read(PSV_HEAD + PSV_FIELDS + "433|CCD|F51|2023-07-06T00:17:43.77Z\n").records()
+    assert set(record.fields) == {"permID", "mode", "stn", "obsTime"}
+
+
+def test_xml_field_twice_keeps_both_in_the_tree():
+    xml = (
+        '<ades version="2022"><obsBlock><obsContext/><obsData>'
+        "<optical><stn>F51</stn><ra>1.0</ra><ra>2.0</ra></optical>"
+        "</obsData></obsBlock></ades>"
+    )
+    (record,) = ades.read(xml).records()
+    assert record["ra"] == "1.0"
+    assert [e.text for e in record.element.findall("ra")] == ["1.0", "2.0"]
+
+
+@pytest.mark.parametrize(
+    "line, message",
+    [
+        ("#", "'#' line has no element name"),
+        ("!", "'!' line has no element name"),
+        ("# 123bad", "Invalid tag name"),
+        ("! name A\x01B", "XML compatible"),
+    ],
+)
+def test_psv_malformed_lines(line, message):
+    with pytest.raises(ades.AdesError) as excinfo:
+        ades.read(PSV_HEAD + line + "\n")
+    assert excinfo.value.line == 4
+    assert message in excinfo.value.message
+
+
+def test_valid_invalid_valid_in_one_process():
+    good = INPUT_DIR / "2023MQ5.psv"
+    first = etree.tostring(ades.read(good).tree)
+    with pytest.raises(ades.AdesError):
+        ades.read(INPUT_DIR / "fail_headers.psv")
+    with pytest.raises(ades.AdesError):
+        ades.read(BAD_DIR / "doctype.xml")
+    assert etree.tostring(ades.read(good).tree) == first
+
+
+def test_concurrent_reads():
+    from concurrent.futures import ThreadPoolExecutor
+
+    names = ["2023MQ5.psv", "319.psv", "obs_v2022.xml", "319.xml"]
+    expected = {name: etree.tostring(ades.read(INPUT_DIR / name).tree) for name in names}
+
+    def read_one(n):
+        name = names[n % len(names)]
+        doc = ades.read(INPUT_DIR / name)
+        return name, etree.tostring(doc.tree), [r.source for r in doc.records()]
+
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(read_one, range(80)))
+    for name, tree, sources in results:
+        assert tree == expected[name]
+        assert sources == [r.source for r in ades.read(INPUT_DIR / name).records()]
+
+
+# ----------------------------------------------------------------------
+# hand-written documents with every record type, and what read() must find
+
+MIXED_PSV = """# version=2022
+# observatory
+! mpcCode F51
+permID|mode|stn|obsTime|ra|dec|astCat
+433|CCD|F51|2023-07-06T00:17:43.77Z|215.1|-10.2|Gaia2
+# observatory
+! mpcCode 568
+permID|mode|stn|obsTime|obsCenter|deltaRA|deltaDec
+433|CCD|568|2023-07-07T01:00:00Z|Jupiter|12.5|-3.25
+# observatory
+! mpcCode 275
+permID|mode|stn|obsTime|raStar|decStar|astCat
+319|OCC|275|2010-10-22T12:22:12.59Z|42.1|5.9|Gaia2
+permID|trx|rcv|obsTime|frq|delay|rmsDelay|com
+101955|-14|-14|2018-11-01T12:00:00Z|8560|1234.5678|0.25|1
+"""
+
+MIXED_EXPECTED = [
+    ("optical", 5, 4, "F51", {"ra": "215.1", "dec": "-10.2"}),
+    ("offset", 9, 8, "568", {"obsCenter": "Jupiter", "deltaRA": "12.5", "deltaDec": "-3.25"}),
+    ("occultation", 13, 12, "275", {"raStar": "42.1", "mode": "OCC"}),
+    ("radar", 15, 14, None, {"trx": "-14", "frq": "8560", "delay": "1234.5678"}),
+]
+
+
+def test_every_record_type_psv():
+    records = list(ades.read(MIXED_PSV).records())
+    assert len(records) == len(MIXED_EXPECTED)
+    for record, (rtype, line, header, mpc_code, fields) in zip(records, MIXED_EXPECTED):
+        assert record.type == rtype
+        assert record.source.line == line
+        assert record.source.header_line == header
+        if mpc_code is None:
+            assert record.context is None
+        else:
+            assert record.context.get("observatory", "mpcCode") == mpc_code
+        for name, value in fields.items():
+            assert record[name] == value
+
+
+def test_every_record_type_xml():
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<ades version="2022">
+  <obsBlock>
+    <obsContext><observatory><mpcCode>F51</mpcCode></observatory></obsContext>
+    <obsData>
+      <optical><permID>433</permID><ra>215.1</ra></optical>
+      <offset><permID>433</permID><obsCenter>Jupiter</obsCenter></offset>
+      <occultation><permID>319</permID><raStar>42.1</raStar></occultation>
+    </obsData>
+  </obsBlock>
+  <radar><permID>101955</permID><frq>8560</frq></radar>
+  <opticalResidual><orbID>X</orbID></opticalResidual>
+</ades>
+"""
+    doc = ades.read(xml)
+    records = list(doc.records())
+    assert [(r.type, r.source.line, r.source.record) for r in records] == [
+        ("optical", 6, 1),
+        ("offset", 7, 2),
+        ("occultation", 8, 3),
+        ("radar", 11, 4),
+    ]
+    assert [r.context is None for r in records] == [False, False, False, True]
+    assert records[1]["obsCenter"] == "Jupiter"
+    assert [(r.type, r.source.line) for r in doc.residuals()] == [("opticalResidual", 12)]
+
+
+def test_record_types_agree_with_adesmaster():
+    from ades import adesutility
+
+    allowed = adesutility.getAdesTables()[0]
+    assert tuple(allowed["obsData"]) == ades.reader.RECORD_TYPES
+
+
+def test_residuals_are_not_records():
+    doc = ades.read(INPUT_DIR / "standaloneResidual.xml")
+    assert list(doc.records()) == []
+    residuals = list(doc.residuals())
+    assert residuals and {r.type for r in residuals} <= {"opticalResidual", "radarResidual"}
+
+
+# ----------------------------------------------------------------------
+# encodings and detection
+
+
+def test_long_leading_whitespace():
+    xml = '<ades version="2022"/>'
+    assert ades.read(" " * 70000 + xml).format == "xml"
+    assert ades.read((" \n" * 40000 + xml).encode()).format == "xml"
+
+
+@pytest.mark.parametrize("codec", ["utf-32", "utf-32-le", "utf-32-be"])
+def test_utf32(codec):
+    text = (INPUT_DIR / "2023MQ5.psv").read_text(encoding="utf-8")
+    data = text.encode(codec)
+    if codec == "utf-32":  # with a byte-order mark: detected
+        doc = ades.read(data)
+    else:  # without one, the encoding must be given
+        doc = ades.read(data, encoding=codec)
+    assert len(list(doc.records())) == 2
+
+
+def test_utf32_xml():
+    data = (INPUT_DIR / "obs.xml").read_text(encoding="utf-8").replace(
+        "encoding='UTF-8'", "encoding='UTF-32'"
+    ).encode("utf-32")
+    doc = ades.read(data)
+    assert doc.format == "xml"
+    assert len(list(doc.records())) > 0
+
+
+def test_undetectable_format_is_refused():
+    with pytest.raises(ades.AdesError, match="cannot tell whether"):
+        ades.read("permID|mode\n")
+    # with format given, the PSV parser says what is wrong
+    with pytest.raises(ades.AdesError) as excinfo:
+        ades.read("permID|mode\n", format="psv")
+    assert excinfo.value.line == 1
+
+
+def test_unicode_values_are_kept_exactly():
+    names = ["J. Pérez", "Ł. Wiśniewski", "宮本 武", "Zoë O\u2019Brien"]
+    text = PSV_HEAD + "# observers\n" + "".join("! name " + n + "\n" for n in names)
+    text += PSV_FIELDS + PSV_ROW
+    for source in (text, text.encode("utf-8"), text.encode("utf-16")):
+        (context,) = ades.read(source).contexts()
+        assert context.get_all("observers", "name") == names
+
+
+def test_decode_error_line_in_utf16():
+    data = (PSV_HEAD + PSV_FIELDS).encode("utf-16") + b"\x00\xd8\x00\x00"
+    with pytest.raises(ades.AdesError) as excinfo:
+        ades.read(data)
+    assert excinfo.value.line == 5
+
+
+def test_doctype_line_in_utf16():
+    text = (BAD_DIR / "doctype.xml").read_text(encoding="utf-8").replace("UTF-8", "UTF-16")
+    with pytest.raises(ades.AdesError) as excinfo:
+        ades.read(text.encode("utf-16"))
+    assert excinfo.value.line == 2
+
+
+def test_no_filesystem_lookup_for_a_str(tmp_path, monkeypatch):
+    """a str is the document: read() never checks whether it names a file"""
+    import os
+
+    def fail(*args, **kwargs):
+        raise AssertionError("read() looked at the filesystem")
+
+    monkeypatch.setattr(os.path, "isfile", fail)
+    monkeypatch.setattr(os.path, "exists", fail)
+    with pytest.raises(ades.AdesError, match="pathlib.Path"):
+        ades.read("observations.psv")
+
+
+# ----------------------------------------------------------------------
+# sources
+
+
+def test_keyword_header_lines():
+    text = PSV_HEAD + PSV_FIELDS + PSV_ROW + PSV_ROW + PSV_FIELDS + PSV_ROW
+    records = list(ades.read(text).records())
+    assert [(r.source.line, r.source.header_line) for r in records] == [
+        (5, 4), (6, 4), (8, 7)
+    ]
+
+
+def test_xml_sources_have_no_header_line():
+    for record in ades.read(INPUT_DIR / "obs.xml").records():
+        assert record.source.header_line is None
+
+
+def test_source_map_holds_records_not_fields():
+    """one entry per record and context line, not one per field"""
+    doc = ades.read(PSV_HEAD + PSV_FIELDS + PSV_ROW * 100)
+    assert len(doc._source_lines) < 110
+    last = list(doc.records())[-1]
+    assert doc.source_of(last.element.find("astCat")).line == 104

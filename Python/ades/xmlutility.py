@@ -370,8 +370,8 @@ class ElementStack():
      """
      #
      # Source tracking, used by ades.read(): when sourceMap is a dict,
-     # every element the stack creates or attaches is recorded in it,
-     # mapped to the current value of line.  It is a dict rather than
+     # every element the stack creates or attaches one at a time is
+     # recorded in it, mapped to the current value of line.  It is a dict rather than
      # element.sourceline because lxml stores that in 16 bits.
      #
      self.sourceMap = None
@@ -409,9 +409,9 @@ class ElementStack():
      if (len(self.elementStack) == 0):
         raise RuntimeError("zero ElementStack in addElementList")
      #self._print('begin addElementList')
+     # not recorded in sourceMap: a list is the fields of one record,
+     # whose source is the record's
      self.elementStack[-1].extend(elementList)
-     for elem in elementList:
-        self._noteSource(elem)
      #self._print('end addElementList')
 
    def addElement(self, element):
