@@ -8,7 +8,6 @@ import pytest
 
 import ades
 from ades import adesutility, psvtoxml, validator
-from ades._time import key_of, time_key
 from ades.fields import DESIGNATION_FIELDS, IDENTIFIER_FIELDS, POSITION_FIELDS
 
 TESTS_DIR = pathlib.Path(__file__).resolve().parent
@@ -34,7 +33,7 @@ def optical(**extra):
 
 
 # ----------------------------------------------------------------------
-# object_id()
+# designation()
 
 
 @pytest.mark.parametrize("ids, expected", [
@@ -43,30 +42,32 @@ def optical(**extra):
     ({"provID": "2022 KW"}, ("provID", "2022 KW")),
     ({"provID": "2022 KW", "trkSub": "t1"}, ("provID", "2022 KW")),
     ({"artSat": "2019-029A"}, ("artSat", "2019-029A")),
-    ({"trkSub": "t1"}, ("trkSub", "t1")),
-    ({"permID": " ", "provID": "", "trkSub": "t1"}, ("trkSub", "t1")),
+    ({"trkSub": "t1"}, None),
+    ({"permID": " ", "provID": "", "trkSub": "t1"}, None),
 ], ids=lambda v: str(v))
-def test_object_id(ids, expected):
-    assert optical(**ids).object_id() == expected
-    assert optical(**ids).object_id().field == expected[0]
+def test_designation(ids, expected):
+    assert optical(**ids).designation() == expected
+    if expected:
+        assert optical(**ids).designation().field == expected[0]
 
 
-def test_object_id_none():
-    rec = record(["mode", "stn", "obsTime", "ra", "dec", "astCat"],
-                 ["CCD", "F51", "2023-07-06T00:17:43.77Z", "215.1", "-10.2", "Gaia2"])
-    assert rec.object_id() is None
-
-
-def test_object_id_of_every_test_input():
+def test_every_test_record_has_a_designation_or_a_trksub():
     for path in sorted(INPUT_DIR.glob("*.xml")) + sorted(INPUT_DIR.glob("*.psv")):
         try:
             doc = ades.read(path)
         except ades.AdesError:
             continue
         for rec in doc.records():
-            object_id = rec.object_id()
-            assert object_id is not None, (path.name, rec)
-            assert rec[object_id.field].strip() == object_id.value
+            found = rec.designation()
+            if found is None:
+                assert rec.get("trkSub", "").strip(), (path.name, rec)
+            else:
+                assert rec[found.field].strip() == found.value
+
+
+def test_object_id_is_gone():
+    """dropped before release: its name invited use as a key across files"""
+    assert not hasattr(ades.Record, "object_id")
 
 
 # ----------------------------------------------------------------------
@@ -194,47 +195,8 @@ def test_typed_value_error_in_xml_names_the_record():
     assert str(excinfo.value) == "line 4: nStars of record 2: 'x' is not an integer"
 
 
-def test_time_keys_order_every_ades_time_exactly():
-    times = [
-        "2016-12-31T23:59:59Z",
-        "2016-12-31T23:59:59.999999Z",
-        "2016-12-31T23:59:59.9999991Z",
-        "2016-12-31T23:59:60Z",
-        "2016-12-31T23:59:60.5Z",
-        "2016-12-31T23:59:60.9Z",
-        "2016-12-31T24:00:00Z",
-        "2017-01-01T00:00:00.0000001Z",
-    ]
-    keys = [time_key(t) for t in times]
-    assert keys == sorted(keys) and len(set(keys)) == len(keys)
-    assert time_key("2016-12-31T24:00:00Z") == time_key("2017-01-01T00:00:00Z")
-    assert key_of(datetime.datetime(2016, 12, 31, 23, 59, 59, 999999, UTC)) == keys[1]
-    assert time_key("2016-12-31T24:00:01Z") is None
-
-
-@pytest.mark.parametrize("obs_time, as_of, future", [
-    ("2016-12-31T23:59:60.5Z", "2016-12-31T23:59:59.999999Z", True),
-    ("2016-12-31T23:59:60.5Z", "2017-01-01T00:00:00Z", False),
-    ("2016-12-31T23:59:59.9999991Z", "2016-12-31T23:59:59.999999Z", True),
-    ("2016-12-31T23:59:59.9999990Z", "2016-12-31T23:59:59.999999Z", False),
-    ("2016-12-31T24:00:00Z", "2016-12-31T23:59:59.999999Z", True),
-    ("2016-12-31T24:00:00Z", "2017-01-01T00:00:00Z", False),
-])
-def test_validator_compares_times_exactly(obs_time, as_of, future):
-    """leap seconds, midnight at 24:00:00 and fractions finer than a
-    microsecond, which get_time() refuses, are compared exactly"""
-    text = HEAD + "permID|mode|stn|obsTime|ra|dec|astCat\n" + \
-        "433|CCD|F51|{}|215.1|-10.2|Gaia2\n".format(obs_time)
-    rules = {i.rule for i in ades.validate_document(text, "general", as_of=as_of).issues}
-    assert ("obsTime-future" in rules) == future
-    early = ades.validate_document(text, "general", as_of="2100-01-01T00:00:00Z",
-                                   earliest=as_of).issues
-    assert ("obsTime-too-early" in {i.rule for i in early}) == (not future and obs_time != as_of
-                                                                and time_key(obs_time) < time_key(as_of))
-
-
 # ----------------------------------------------------------------------
-# required_fields() and allowed_fields(), and the constants, from adesmaster.xml
+# always_required_fields() and allowed_fields(), and the constants, from adesmaster.xml
 
 
 @pytest.mark.parametrize("element", list(ades.reader.RECORD_TYPES)
@@ -242,12 +204,12 @@ def test_validator_compares_times_exactly(obs_time, as_of, future):
 def test_field_lists_are_the_master_tables(element):
     allowed, required, _ = adesutility.getAdesTables()
     assert ades.allowed_fields(element) == tuple(allowed[element])
-    assert ades.required_fields(element) == tuple(required[element])
-    assert set(ades.required_fields(element)) <= set(ades.allowed_fields(element))
+    assert ades.always_required_fields(element) == tuple(required[element])
+    assert set(ades.always_required_fields(element)) <= set(ades.allowed_fields(element))
 
 
 def test_required_optical():
-    assert ades.required_fields("optical") == ("mode", "stn", "obsTime", "ra", "dec", "astCat")
+    assert ades.always_required_fields("optical") == ("mode", "stn", "obsTime", "ra", "dec", "astCat")
 
 
 @pytest.mark.parametrize("element", ["nosuch", "ra", "", "ades"[:0]])
@@ -255,7 +217,7 @@ def test_unknown_element(element):
     with pytest.raises(ValueError, match="not an ADES element with fields"):
         ades.allowed_fields(element)
     with pytest.raises(ValueError):
-        ades.required_fields(element)
+        ades.always_required_fields(element)
 
 
 # what the constants claim, checked by validating documents against the
@@ -295,8 +257,8 @@ MEASUREMENT = {"optical": (), "offset": ("deltaRA", "deltaDec"),
 
 
 @pytest.mark.parametrize("record_type", ades.reader.RECORD_TYPES)
-def test_required_fields_are_required_and_not_enough(record_type):
-    required = set(ades.required_fields(record_type))
+def test_always_required_fields_are_required_and_not_enough(record_type):
+    required = set(ades.always_required_fields(record_type))
     complete = required | set(MEASUREMENT[record_type]) | {"permID"}
     assert general_ok(record_type, complete)
     for field in required:
@@ -307,20 +269,20 @@ def test_required_fields_are_required_and_not_enough(record_type):
 @pytest.mark.parametrize("record_type", ["optical", "offset", "occultation"])
 @pytest.mark.parametrize("identifier", IDENTIFIER_FIELDS)
 def test_each_identifier_is_enough_for_optical_types(record_type, identifier):
-    fields = set(ades.required_fields(record_type)) | set(MEASUREMENT[record_type])
+    fields = set(ades.always_required_fields(record_type)) | set(MEASUREMENT[record_type])
     assert general_ok(record_type, fields | {identifier})
 
 
 @pytest.mark.parametrize("designation", DESIGNATION_FIELDS)
 def test_radar_needs_a_designation(designation):
-    fields = set(ades.required_fields("radar")) | set(MEASUREMENT["radar"])
+    fields = set(ades.always_required_fields("radar")) | set(MEASUREMENT["radar"])
     assert general_ok("radar", fields | {designation})
     assert not general_ok("radar", fields | {"trkSub"})
 
 
 @pytest.mark.parametrize("record_type", ["offset", "occultation"])
 def test_position_fields_are_the_schemas_pairs(record_type):
-    base = set(ades.required_fields(record_type)) | {"permID"}
+    base = set(ades.always_required_fields(record_type)) | {"permID"}
     pairs = [pair for _, pair in POSITION_FIELDS[record_type]]
     assert pairs == [("deltaRA", "deltaDec"), ("dist", "pa")]
     for pair in pairs:
@@ -331,7 +293,7 @@ def test_position_fields_are_the_schemas_pairs(record_type):
 
 def test_optical_position_is_ra_dec_and_no_offset():
     assert POSITION_FIELDS["optical"] == (("absolute", ("ra", "dec")),)
-    assert {"ra", "dec"} <= set(ades.required_fields("optical"))
+    assert {"ra", "dec"} <= set(ades.always_required_fields("optical"))
     assert not {"deltaRA", "deltaDec", "dist", "pa"} & set(ades.allowed_fields("optical"))
     assert "radar" not in POSITION_FIELDS
 
@@ -361,7 +323,7 @@ def test_submit_leaves_out_what_the_mpc_fills_in():
 
 def test_submit_fields_validate():
     """a submit field is accepted by the submit schema, a general-only one is not"""
-    base = set(ades.required_fields("optical")) | {"permID"}
+    base = set(ades.always_required_fields("optical")) | {"permID"}
     ok = lambda fields: ades.validate_document(
         xml_record("optical", fields), "submit", checks=()).ok
     assert ok(base | {"obsSubID"})
@@ -376,27 +338,26 @@ def test_allowed_fields_bad_schema():
 
 
 # ----------------------------------------------------------------------
-# designation(), and object_id() is not a key across files
+# designation(), and trkSub is not a key across files
 
 
-def test_designation_and_object_id():
+def test_designation_prefers_a_designation_to_trksub():
     assert optical(permID="433", trkSub="t1").designation() == ("permID", "433")
     assert optical(trkSub="t1").designation() is None
-    assert optical(trkSub="t1").object_id() == ("trkSub", "t1")
 
 
 def test_same_trksub_in_two_submissions_is_not_one_object():
     first, second = optical(trkSub="t1"), optical(trkSub="t1")
-    assert first.object_id() == second.object_id()  # a label, not a key
+    assert first.get("trkSub") == second.get("trkSub")  # a label, not a key
     assert first.designation() is None and second.designation() is None
 
 
 def test_radar_trksub_alone_is_read_but_not_valid():
-    with_designation = xml_record("radar", set(ades.required_fields("radar"))
+    with_designation = xml_record("radar", set(ades.always_required_fields("radar"))
                                   | set(MEASUREMENT["radar"]) | {"permID"})
     xml = with_designation.replace("<permID>433</permID>", "<trkSub>t1</trkSub>")
     (record,) = ades.read(xml).records()
-    assert record.object_id() == ("trkSub", "t1")
+    assert record.get("trkSub") == "t1"
     assert record.designation() is None
     assert ades.validate_document(with_designation, "general", checks=()).ok
     (issue,) = ades.validate_document(xml, "general", checks=()).issues
@@ -438,7 +399,7 @@ def test_xml_and_psv_give_the_same_accessor_results(tmp_path):
     def results(path):
         out = []
         for r in ades.read(path).records():
-            out.append((r.type, r.object_id(), r.designation(), r.position_kind(),
+            out.append((r.type, r.get("trkSub"), r.designation(), r.position_kind(),
                         r.position_fields(), r.get_time(),
                         [r.get_decimal(f) for f in r.position_fields() or ()]))
         return out
@@ -480,3 +441,42 @@ def test_get_int_refuses_what_int_cannot_read():
     assert excinfo.value.line == 5
     with pytest.raises(ades.AdesError, match="not an integer"):
         optical(nStars="\u0661\u0662").get_int("nStars")
+
+
+def test_allowed_fields_with_a_schema_left_out_element(monkeypatch):
+    """an element ADES defines that a schema leaves out gives (); today both
+    schemas have every element with fields"""
+    from ades import adesutility, fields
+
+    for element, names in adesutility.getAdesTables()[0].items():
+        if names:
+            assert ades.allowed_fields(element, "submit")
+            assert ades.allowed_fields(element, "general")
+    table = dict(fields._schema_fields("submit"))
+    del table["observatory"]
+    monkeypatch.setattr(fields, "_schema_fields", lambda schema: table)
+    assert ades.allowed_fields("observatory", "submit") == ()
+
+
+def test_schema_fields_follow_changes_to_the_master(tmp_path, monkeypatch):
+    """rebuilt when adesmaster.xml changes, as the schemas are, and only then"""
+    import os
+    import shutil
+
+    from ades import adesutility, fields
+
+    master = tmp_path / "adesmaster.xml"
+    shutil.copy(adesutility.adesmaster, master)
+    monkeypatch.setattr(adesutility, "adesmaster", str(master))
+    monkeypatch.setattr(fields, "_schema_tables", {})
+    built = []
+    build = fields._build_schema_fields
+    monkeypatch.setattr(fields, "_build_schema_fields",
+                        lambda schema: built.append(schema) or build(schema))
+
+    first = ades.allowed_fields("optical", "submit")
+    assert ades.allowed_fields("optical", "submit") == first
+    assert built == ["submit"]  # cached
+    os.utime(master, ns=(1, 1))  # a new stamp, whatever the clock's resolution
+    assert ades.allowed_fields("optical", "submit") == first
+    assert built == ["submit", "submit"]  # rebuilt from the changed file

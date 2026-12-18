@@ -1,6 +1,6 @@
 """What adesmaster.xml says about the fields of each record type.
 
-    ades.required_fields("optical")             # ('mode', 'stn', 'obsTime', 'ra', 'dec', 'astCat')
+    ades.always_required_fields("optical")      # ('mode', 'stn', 'obsTime', 'ra', 'dec', 'astCat')
     ades.allowed_fields("optical")              # every field ADES defines for it, in order
     ades.allowed_fields("optical", "submit")    # those a submission may have
 
@@ -10,13 +10,12 @@ standard.  See doc/python-api.md.
 
 from __future__ import annotations
 
-import functools
 import threading
 import types
 from typing import Dict, List, Optional, Tuple
 
 __all__ = [
-    "required_fields", "allowed_fields",
+    "always_required_fields", "allowed_fields",
     "DESIGNATION_FIELDS", "IDENTIFIER_FIELDS", "POSITION_FIELDS",
 ]
 
@@ -54,7 +53,7 @@ def _check(element: str) -> None:
         raise ValueError("{!r} is not an ADES element with fields".format(element))
 
 
-def required_fields(element: str) -> Tuple[str, ...]:
+def always_required_fields(element: str) -> Tuple[str, ...]:
     """The fields an element always requires, in the order ADES puts them.
 
     Not every field the element requires: one of several alternatives is
@@ -88,6 +87,10 @@ def allowed_fields(element: str, schema: Optional[str] = None) -> Tuple[str, ...
     the MPC has processed.  The last two are read from the schemas
     ades.validate_document() uses.  Raises ValueError for an element ADES
     does not define, or an unknown schema.
+
+    With a schema, an element ADES defines but that schema leaves out
+    gives (), where an element ADES does not define raises ValueError.
+    Today both schemas have every element with fields.
     """
     _check(element)
     if schema is None:
@@ -106,14 +109,11 @@ _XSD = "{http://www.w3.org/2001/XMLSchema}"
 _lock = threading.Lock()
 
 
-@functools.lru_cache(maxsize=None)
-def _schema_fields_cached(schema: str) -> Dict[str, Tuple[str, ...]]:
-    from lxml import etree
-
+def _build_schema_fields(schema: str) -> Dict[str, Tuple[str, ...]]:
     from ades import adesutility
 
-    transform = etree.XSLT(adesutility.readXML(adesutility.schemaxslts[schema]))
-    root = transform(adesutility.readXML(adesutility.adesmaster)).getroot()
+    root = adesutility.getSchemaTreeViaXSLT(adesutility.schemaxslts[schema],
+                                            adesutility.adesmaster).getroot()
     complex_types = {t.get("name"): t for t in root.iterchildren(_XSD + "complexType")}
     groups = {g.get("name"): g for g in root.iterchildren(_XSD + "group")}
 
@@ -148,6 +148,18 @@ def _schema_fields_cached(schema: str) -> Dict[str, Tuple[str, ...]]:
     return fields
 
 
+_schema_tables: Dict[str, tuple] = {}
+
+
 def _schema_fields(schema: str) -> Dict[str, Tuple[str, ...]]:
-    with _lock:  # build each schema's table once
-        return _schema_fields_cached(schema)
+    """The fields of each element in schema, built once, and again when
+    adesmaster.xml or the schema's XSLT changes, as the schemas are."""
+    from ades import adesutility
+
+    stamps = adesutility.getSchemaStamps(adesutility.schemaxslts[schema],
+                                         adesutility.adesmaster)
+    with _lock:
+        entry = _schema_tables.get(schema)
+        if entry is None or entry[0] != stamps:
+            entry = _schema_tables[schema] = (stamps, _build_schema_fields(schema))
+        return entry[1]
