@@ -1,0 +1,137 @@
+# Reading ADES from Python
+
+`iau-ades` reads ADES XML and PSV into memory with `ades.read()`. It is the
+same code the command-line converters use, so every tool that reads ADES
+this way reads it the same way.
+
+> **Reading is not validating.** `ades.read()` succeeds for any document it
+> can read without losing part of it. That does not mean the document is
+> valid ADES, or acceptable for submission to the MPC: a record may lack
+> required fields, carry impossible values, or be of an unknown type.
+> Validation is a separate step.
+
+## Install and import
+
+```
+python -m pip install iau-ades
+```
+
+```python
+import ades
+from pathlib import Path
+
+doc = ades.read(Path("observations.psv"))
+```
+
+## What `read()` accepts
+
+```python
+ades.read(source, *, format=None, encoding=None)
+```
+
+- **`source`** is the document as `str` or `bytes`, or a file as an
+  `os.PathLike` such as `pathlib.Path`. A `str` is always the document
+  itself, never a file name: `ades.read("obs.psv")` tries to read the
+  seven characters `obs.psv` as ADES and fails with a hint to pass a
+  `Path`.
+- **`format`** is `"xml"` or `"psv"`. Without it, the first character that
+  is not blank decides: `<` for XML, `#` for PSV (whose first line is
+  `# version=2022`). A document starting with anything else is refused
+  rather than guessed at.
+- **`encoding`** applies to bytes and files. Without it, a document is read
+  as UTF-8, or as UTF-16 or UTF-32 when it starts with a byte-order mark;
+  an XML document may also declare its encoding. Anything else, such as
+  Latin-1 or UTF-16 without a byte-order mark, needs `encoding=`. The
+  reader never guesses.
+
+XML is parsed without loading DTDs, expanding entities or using the
+network, and a document with a `<!DOCTYPE>` is refused: ADES has no use for
+one, and submissions come from outside.
+
+## Records and contexts
+
+```python
+for record in doc.records():
+    record.type                      # "optical", "offset", "occultation" or "radar"
+    record["obsTime"]                # "2023-07-06T00:17:43.77Z"
+    record.get("mag")                # None if the record has no mag
+    "rmsRA" in record                # True or False
+    dict(record.fields)              # every field, name to value
+    record.source                    # where it is in the file
+    record.context                   # its obsBlock's ObsContext, or None
+
+for context in doc.contexts():
+    context.get("observatory", "mpcCode")    # "F51"
+    context.get_all("observers", "name")     # ["A. Smith", "B. Jones"]
+    context.get("fundingSource")             # a section with text and no fields
+    context.sections()                       # ["observatory", "submitter", ...]
+
+doc.format      # "xml" or "psv"
+doc.version     # "2022", as the file declares it
+doc.tree        # the lxml tree, as psvtoxml would write it for a PSV file
+```
+
+- **Every value is a string**, exactly as written. Nothing is converted, so
+  no precision, trailing zero, sign or leading zero is lost.
+- **Records come in file order**, with the records of every `obsBlock`, and
+  any written outside an `obsBlock` (whose `context` is `None`).
+- **A record of an unknown type** is returned with its element name as
+  `type`, not skipped. Validation rejects it.
+- **Stand-alone residuals** (`opticalResidual`, `radarResidual`) are not
+  observations, so `records()` leaves them out; `doc.residuals()` returns
+  them.
+- **A field holding other elements** (only `localUse` may) is not in
+  `fields`; use `record.element`.
+
+## Where things are in the file
+
+`record.source` says where a record is, in the file the user wrote:
+
+```python
+str(record.source)          # "line 12" for PSV, "record 3, line 40" for XML
+record.source.line          # 12
+record.source.record        # 3: its position among the records
+record.source.header_line   # PSV: the line of the keyword header naming its fields
+doc.source_of(element)      # the same for any element of doc.tree
+```
+
+For PSV, a field's line is its record's line. Line numbers are exact past
+line 65,535, where lxml's own line numbers stop.
+
+## Errors
+
+`ades.read()` raises `ades.AdesError` when it cannot read the document
+without losing part of it. `error.line` is the line, where there is one, and
+`error.message` the problem without it; `str(error)` gives both. It is a
+`RuntimeError`.
+
+Besides malformed XML, a DOCTYPE, a root other than `<ades>`, an empty
+document, and text that cannot be decoded, PSV is refused when:
+
+- a `#` or `!` line has no element name, or an invalid one;
+- a value has characters XML does not allow (control characters);
+- a data row has more values than its keyword header names;
+- a keyword header names a field twice (one value would hide the other);
+- a keyword header has no data rows;
+- the header names fields that match no record type.
+
+A data row with fewer values than its header names is read, with the
+missing trailing fields absent, as empty values are.
+
+A wrong argument raises `TypeError` (a `source` of the wrong type) or
+`ValueError` (an unknown `format`).
+
+## Read-only
+
+An `AdesDocument` is a view of the file as it was read. Changing
+`doc.tree` is not supported: records, record numbers and sources describe
+the file as read, and a `Record`'s `fields` are a snapshot taken when the
+record was created. Writing documents is planned for a later version.
+
+## Threads and large files
+
+Separate calls of `ades.read()` share nothing and may run in parallel
+threads. A document should be used by one thread at a time.
+
+Reading a PSV file takes about 5 seconds per 100,000 observations, and
+holds the XML tree plus one source entry per observation and context line.
