@@ -62,6 +62,7 @@ from ades.xmlutility import ElementStack
 
 from collections import OrderedDict  # to do list duplicate removal
 import threading
+from lxml import etree
 
 import io # io.open works in python 2 and 3 the same way
 import os
@@ -388,19 +389,64 @@ def _fileStamp(path):
    return (real, st.st_mtime_ns, st.st_size)
 
 
+_XSD_NS = "http://www.w3.org/2001/XMLSchema"
+_XSL_NS = "http://www.w3.org/1999/XSL/Transform"
+# the elements that pull another file into a schema or a stylesheet
+_INCLUDES = {"{%s}%s" % (_XSD_NS, name): "schemaLocation"
+             for name in ("include", "import", "redefine", "override")}
+_INCLUDES.update({"{%s}%s" % (_XSL_NS, name): "href" for name in ("include", "import")})
+
+
+def _includedFiles(paths):
+   """ paths, and every local file they include or import, recursively
+       (xs:include, xs:import, xs:redefine, xs:override, xsl:include,
+       xsl:import), resolved against the file that names them
+   """
+   files = []
+   pending = [os.path.realpath(path) for path in paths]
+   while pending:
+      path = pending.pop(0)
+      if path in files:
+         continue
+      files.append(path)
+      try:
+         tree = etree.parse(path)
+      except (OSError, etree.XMLSyntaxError):
+         continue  # building the schema will report it
+      for element in tree.iter(*_INCLUDES):
+         location = element.get(_INCLUDES[element.tag])
+         if not location or "://" in location:
+            continue  # none, or not a local file
+         pending.append(os.path.realpath(os.path.join(os.path.dirname(path), location)))
+   return files
+
+
+def _fileStamps(files):
+   """ the stamp of each file, None for one that is gone """
+   stamps = []
+   for path in files:
+      try:
+         stamps.append(_fileStamp(path))
+      except OSError:
+         stamps.append(None)
+   return tuple(stamps)
+
+
 def _cachedSchema(kind, paths, build):
    """ the schema build() makes from paths, built once per thread
-       and again whenever one of the files changes
+       and again whenever one of the files changes, or one of the files
+       they include or import
    """
    cache = getattr(_schemaCache, "schemas", None)
    if cache is None:
       cache = _schemaCache.schemas = {}
-   stamps = tuple(_fileStamp(path) for path in paths)
-   key = (kind,) + tuple(stamp[0] for stamp in stamps)
+   key = (kind,) + tuple(_fileStamp(path)[0] for path in paths)
    entry = cache.get(key)
-   if entry is None or entry[0] != stamps:
-      entry = cache[key] = (stamps, build())
-   return entry[1]
+   if entry is None or _fileStamps(entry[0]) != entry[1]:
+      files = _includedFiles(paths)
+      stamps = _fileStamps(files)
+      entry = cache[key] = (files, stamps, build())
+   return entry[2]
 
 
 def getSchemaViaXSLT(schemaxslt, master=adesmaster):
@@ -422,8 +468,8 @@ def getSchema(schemafile):
    """ getSchema(schemafile)
 
        Returns the XSD schema read from schemafile, built once per
-       thread and reused until the file changes; see getSchemaViaXSLT
-       about threads.
+       thread and reused until the file, or a file it includes or
+       imports, changes; see getSchemaViaXSLT about threads.
    """
    return _cachedSchema("xsd", (schemafile,), lambda: XMLtoSchema(readXML(schemafile)))
 

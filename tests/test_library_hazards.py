@@ -319,6 +319,53 @@ def test_schema_cache_rereads_an_edited_schema(tmp_path):
     assert not validate.validate(schemafile, str(document), report=False).ok
 
 
+XS = '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">{}</xs:schema>'
+
+
+def _include_chain(tmp_path, tag):
+    """main.xsd includes sub/part.xsd, which includes leaf.xsd, which
+    declares the element <tag>"""
+    (tmp_path / "sub").mkdir(exist_ok=True)
+    (tmp_path / "main.xsd").write_text(XS.format('<xs:include schemaLocation="sub/part.xsd"/>'))
+    (tmp_path / "sub" / "part.xsd").write_text(XS.format('<xs:include schemaLocation="leaf.xsd"/>'))
+    (tmp_path / "sub" / "leaf.xsd").write_text(XS.format('<xs:element name="{}"/>'.format(tag)))
+
+
+def test_schema_cache_rereads_an_edited_included_schema(tmp_path):
+    """a change to a file the schema includes, however deep, is seen"""
+    from ades import validate
+
+    _include_chain(tmp_path, "a")
+    schemafile = str(tmp_path / "main.xsd")
+    document = tmp_path / "doc.xml"
+    document.write_text("<a/>")
+    assert validate.validate(schemafile, str(document), report=False).ok
+    assert validate.validate(schemafile, str(document), report=False).ok  # cached
+    (tmp_path / "sub" / "leaf.xsd").write_text(XS.format('<xs:element name="zz"/>'))
+    assert not validate.validate(schemafile, str(document), report=False).ok
+    (tmp_path / "sub" / "leaf.xsd").write_text(XS.format('<xs:element name="a"/>'))
+    assert validate.validate(schemafile, str(document), report=False).ok
+
+
+def test_schema_cache_builds_once_while_nothing_changes(tmp_path, monkeypatch):
+    from ades import adesutility, validate
+
+    _include_chain(tmp_path, "a")
+    schemafile = str(tmp_path / "main.xsd")
+    document = tmp_path / "doc.xml"
+    document.write_text("<a/>")
+    built = []
+    build = adesutility.XMLtoSchema
+    monkeypatch.setattr(adesutility, "XMLtoSchema", lambda tree: built.append(1) or build(tree))
+    for _ in range(3):
+        assert validate.validate(schemafile, str(document), report=False).ok
+    assert len(built) == 1
+    import os
+
+    files = adesutility._includedFiles([schemafile])
+    assert sorted(os.path.basename(f) for f in files) == ["leaf.xsd", "main.xsd", "part.xsd"]
+
+
 # ----------------------------------------------------------------------
 # threads
 
