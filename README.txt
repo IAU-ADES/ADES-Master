@@ -1,3 +1,12 @@
+17-Dec-2026 - Added convenience accessors (issue #103, step 4)
+       # record.object_id(): the identifier a record uses and its field
+       #   (permID, provID, artSat, or trkSub for an unidentified tracklet)
+       # record.position_kind() and position_fields(): ra/dec, or an offset pair
+       # record.get_float(), get_decimal(), get_int(), get_time(): None if absent,
+       #   ades.AdesError with the line if the value cannot be read
+       # ades.required_fields() and ades.allowed_fields(), from adesmaster.xml
+       # See doc/python-api.md
+
 17-Dec-2026 - Added `ades.validate_document()`, to validate ADES in memory (issue #103, step 3)
        # report = ades.validate_document(doc, "submit") or "general"; doc is from
        #   ades.read(), or anything ades.read() takes
