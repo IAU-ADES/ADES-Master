@@ -1,3 +1,7 @@
+18-Dec-2026 - Adopted semantic versioning, from version 1.0.0
+       # VERSIONING.md says what is public and which version number a change needs
+       # Change-log entries name their release from 1.0.0 on
+
 30-Sep-2026 - Added `--report-all-errors` option to the validation tools
        # List every schema error with its line number instead of stopping at the first one
        # Applies to `valgeneral`, `valall`, `valsubmit`, `validate` and `valades`
