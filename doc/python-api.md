@@ -460,6 +460,13 @@ few places the API is stricter or more forgiving:
 | Two records with the same `obsID`, under `"general"` | a warning; still valid | not checked |
 | An `obsTime` in the future, or too early | with the policy checks asked for: an error under `"submit"`, a warning under `"general"` | not checked |
 
+| Input | `doc.to_psv()` | `xmltopsv` |
+|---|---|---|
+| A comment inside a value, `<ra>325.5<!-- -->89699</ra>` | written whole: `325.589699` | cut at the comment: `325.5` |
+| A field named twice, `localUse` content, an attribute, or a `\|` or line break in a value | refused | written, keeping one value, dropping the rest, or garbling the line |
+| A text field with several ".", such as a `ref` of `Ann. Dearborn Obs. 4, 11, 9` | written | refused |
+| XML comments between elements | left out | fails |
+
 ## Threads and large files
 
 Separate calls of `ades.read()`, `ades.validate_document()`,

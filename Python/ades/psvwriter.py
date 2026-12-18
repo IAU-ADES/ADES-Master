@@ -27,6 +27,7 @@ import functools
 from typing import Callable, Dict, FrozenSet, List, Optional
 
 from ades import adesutility
+from ades._xmltext import has_fields, own_text
 from ades.adesutility import applyPaddingAndJustification
 
 # The XSD types whose values are numbers, which PSV aligns on their
@@ -127,19 +128,29 @@ class PSVWriter(object):
       if "\n" in text or "\r" in text:
          self._refuse(element, "a line break in <{}> would break the PSV line".format(element.tag))
 
+   def _tagText(self, element):
+      """ (tag, text) of an element, the text stripped: when strict, all of
+          its own text, past any comment in it (<ra>325.5<!-- -->89699</ra>
+          is 325.589699); in xmltopsv, as it always has, its text up to the
+          first comment
+      """
+      if self.strict:
+         return (element.tag, own_text(element).strip())
+      return adesutility.getElementTagText(element)
+
    def _checkRecord(self, element):
       """ refuse what a PSV row cannot hold without loss """
       self._checkAttributes(element)
       seen = set()
       for child in self._children(element):
          self._checkAttributes(child)
-         if len(self._children(child)):
+         if has_fields(child):
             self._refuse(child, "PSV has no place for the elements inside <{}>".format(child.tag))
          if child.tag in seen:
             self._refuse(child, "<{}> names the field {} twice; PSV keeps one value".format(
                element.tag, child.tag))
          seen.add(child.tag)
-         text = (child.text or "").strip()
+         text = own_text(child).strip()
          self._checkLine(child, text)
          if "|" in text:
             self._refuse(child, "a \"|\" in <{}> would split the PSV field".format(child.tag))
@@ -160,7 +171,7 @@ class PSVWriter(object):
          self.element = element
       subDict = {}
       for i in self._children(element):
-         (childtag, childtext) = adesutility.getElementTagText(i)
+         (childtag, childtext) = self._tagText(i)
          if childtext:      # add to dict if child has text -- this excludes localUse
                             # because localUse has no text
             subDict[childtag] = childtext
@@ -291,6 +302,8 @@ class PSVWriter(object):
            self.processObsContext(child)
 
          elif tag == "obsData": # an empty obsData is not allowed in PSV
+            if self.strict:
+               self._checkAttributes(child)
             for grandchild in self._children(child):
                tag = grandchild.tag
                if first:
@@ -399,22 +412,22 @@ class PSVWriter(object):
         self._checkAttributes(element)
         for section in self._children(element):
            self._checkAttributes(section)
-           self._checkLine(section, section.text or "")
+           self._checkLine(section, own_text(section))
            for field in self._children(section):
               self._checkAttributes(field)
-              self._checkLine(field, field.text or "")
-              if len(self._children(field)):
+              self._checkLine(field, own_text(field))
+              if has_fields(field):
                  self._refuse(field, "PSV has no place for the elements inside <{}>"
                                      .format(field.tag))
      for i in self._children(element):
        self.element = i
-       (tag, text) = adesutility.getElementTagText(i)
+       (tag, text) = self._tagText(i)
        # check for tag being allowed
        sline = "# " + tag + ' ' + text
        sline = sline.rstrip() # remove trailing whitespace
        self.emit(sline)
        for j in self._children(i):
-         (childtag, childtext) = adesutility.getElementTagText(j)
+         (childtag, childtext) = self._tagText(j)
          # check for tag being allowed
          sline = "! " + childtag + ' ' + childtext
          sline = sline.rstrip() # remove trailing whitespace

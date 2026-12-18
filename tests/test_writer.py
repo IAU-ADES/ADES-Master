@@ -376,3 +376,26 @@ def test_a_record_is_a_snapshot_and_records_are_not():
     record.element.find("mag").text = "19.875"
     assert record["mag"] != "19.875"
     assert next(doc.records())["mag"] == "19.875"
+
+
+# ----------------------------------------------------------------------
+# a value with a comment in it is written whole
+
+
+def test_a_value_with_a_comment_is_written_whole():
+    """325.5<!-- note -->89699 is 325.589699: checked against the literal
+    value, not through the reader that might share a defect"""
+    text = (INPUT_DIR / "obs_v2022.xml").read_text(encoding="utf-8")
+    text = text.replace("<ra>325.589699</ra>", "<ra>325.5<!-- note -->89699</ra>")
+    text = text.replace("<mpcCode>T12</mpcCode>", "<mpcCode>T<!-- note -->12</mpcCode>")
+    psv = ades.read(text).to_psv()
+    assert "325.5 " not in psv and "325.589699" in psv
+    assert "! mpcCode T12" in psv.splitlines()
+    plain = ades.read(INPUT_DIR / "obs_v2022.xml").to_psv()
+    assert psv == plain
+
+
+def test_obs_data_attributes_are_refused():
+    def change(doc):
+        doc.tree.getroot().find("obsBlock/obsData").set("example", "important")
+    assert "the attribute example of <obsData>" in refusal(change).message
