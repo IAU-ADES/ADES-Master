@@ -2,6 +2,16 @@
   "jsontoxml/319.json": {
     "returncode": 0
   },
+  "jsontoxml/bad/empty.json": {
+    "error": "json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+    "output_written": true,
+    "returncode": 1
+  },
+  "jsontoxml/bad/truncated.json": {
+    "error": "json.decoder.JSONDecodeError: Unterminated string starting at: line 44 column 25 (char 1499)",
+    "output_written": true,
+    "returncode": 1
+  },
   "mpc80coltoxml/85_test.obs": {
     "returncode": 0
   },
@@ -20,6 +30,48 @@
   "mpc80coltoxml/K20Q04A_test.obs --submission": {
     "returncode": 0
   },
+  "mpc80coltoxml/bad/empty.obs": {
+    "returncode": 0
+  },
+  "mpc80coltoxml/bad/empty.obs --nosplit": {
+    "returncode": 0
+  },
+  "mpc80coltoxml/bad/empty.obs --submission": {
+    "returncode": 0
+  },
+  "mpc80coltoxml/bad/malformed.obs": {
+    "returncode": 0,
+    "stdout": [
+      "Error in line  2",
+      "Invalid MPC80COL line (24 columns -- only header may be shorter than 80) ) in line ",
+      "     K20Q04A  C2020 08 2",
+      "Error in line  3",
+      "Invalid MPC80COL line (77 columns -- only header may be shorter than 80) ) in line ",
+      "this is not an MPC 80-column observation line at all, just some ordinary text"
+    ]
+  },
+  "mpc80coltoxml/bad/malformed.obs --nosplit": {
+    "returncode": 0,
+    "stdout": [
+      "Error in line  2",
+      "Invalid MPC80COL line (24 columns -- only header may be shorter than 80) ) in line ",
+      "     K20Q04A  C2020 08 2",
+      "Error in line  3",
+      "Invalid MPC80COL line (77 columns -- only header may be shorter than 80) ) in line ",
+      "this is not an MPC 80-column observation line at all, just some ordinary text"
+    ]
+  },
+  "mpc80coltoxml/bad/malformed.obs --submission": {
+    "returncode": 0,
+    "stdout": [
+      "Error in line  2",
+      "Invalid MPC80COL line (24 columns -- only header may be shorter than 80) ) in line ",
+      "     K20Q04A  C2020 08 2",
+      "Error in line  3",
+      "Invalid MPC80COL line (77 columns -- only header may be shorter than 80) ) in line ",
+      "this is not an MPC 80-column observation line at all, just some ordinary text"
+    ]
+  },
   "psvtoxml/2023MQ5.psv": {
     "returncode": 0
   },
@@ -28,6 +80,7 @@
   },
   "psvtoxml/bad/bom.psv": {
     "error": "first line of PSV must specify version, e.g., '#version=2017'",
+    "output_written": false,
     "returncode": 255
   },
   "psvtoxml/bad/dup_field.psv": {
@@ -35,10 +88,12 @@
   },
   "psvtoxml/bad/empty.psv": {
     "error": "NameError: name 'stack' is not defined",
+    "output_written": false,
     "returncode": 1
   },
   "psvtoxml/bad/too_many_fields.psv": {
     "error": "NameError: name 'lineNumber' is not defined",
+    "output_written": false,
     "returncode": 1
   },
   "psvtoxml/bad/truncated.psv": {
@@ -46,12 +101,32 @@
   },
   "psvtoxml/fail_headers.psv": {
     "error": "No matching header type; unrecognized header field(s): obsCoord, xObs, yObs, zObs",
+    "output_written": false,
     "returncode": 255
   },
   "psvtoxml/pass_headers.psv": {
     "returncode": 0
   },
   "xmltojson/319.xml": {
+    "returncode": 0
+  },
+  "xmltojson/bad/bom.xml": {
+    "returncode": 0
+  },
+  "xmltojson/bad/doctype.xml": {
+    "error": "ValueError: entities are disabled",
+    "output_written": true,
+    "returncode": 1
+  },
+  "xmltojson/bad/empty.xml": {
+    "error": "xml.parsers.expat.ExpatError: no element found: line 1, column 0",
+    "output_written": true,
+    "returncode": 1
+  },
+  "xmltojson/bad/obs_multiple_errors.xml": {
+    "returncode": 0
+  },
+  "xmltojson/bad/unknown_record.xml": {
     "returncode": 0
   },
   "xmltojson/band_conversions.xml": {
@@ -102,6 +177,27 @@
   "xmltompc80col/319.xml": {
     "returncode": 0
   },
+  "xmltompc80col/bad/bom.xml": {
+    "returncode": 0
+  },
+  "xmltompc80col/bad/doctype.xml": {
+    "returncode": 0
+  },
+  "xmltompc80col/bad/empty.xml": {
+    "error": "lxml.etree.XMLSyntaxError: Document is empty, line 1, column 1",
+    "output_written": true,
+    "returncode": 1
+  },
+  "xmltompc80col/bad/obs_multiple_errors.xml": {
+    "error": "RuntimeError: illegal decRaToSexRa input '999.589699': out of numerical bounds",
+    "output_written": true,
+    "returncode": 1
+  },
+  "xmltompc80col/bad/unknown_record.xml": {
+    "error": "RuntimeError: Cannot have tag bogus in obsData",
+    "output_written": true,
+    "returncode": 1
+  },
   "xmltompc80col/band_conversions.xml": {
     "returncode": 0
   },
@@ -116,6 +212,7 @@
   },
   "xmltompc80col/obs_ITF_trksub.xml": {
     "error": "RuntimeError: invalid trkSub /022KW",
+    "output_written": true,
     "returncode": 1
   },
   "xmltompc80col/obs_design.xml": {
@@ -132,19 +229,33 @@
   },
   "xmltompc80col/old_style_provid.xml": {
     "error": "RuntimeError: invalid provID A899 CA",
+    "output_written": true,
     "returncode": 1
   },
   "xmltompc80col/provid_no_trksub.xml": {
     "returncode": 0
   },
   "xmltompc80col/standaloneResidual.xml": {
-    "returncode": 0
+    "returncode": 0,
+    "stdout": [
+      "Error: can't process opticalResidual elements in mpc80"
+    ]
   },
   "xmltompc80col/trksub_8char.xml": {
-    "returncode": 0
+    "returncode": 0,
+    "stderr": [
+      "Warning: trkSub f00360dc is too long for obs80, removing the first character",
+      "Warning: trkSub f00360dc is too long for obs80, removing the first character",
+      "Warning: trkSub f00360dc is too long for obs80, removing the first character",
+      "Warning: trkSub f00360dc is too long for obs80, removing the first character",
+      "Warning: trkSub f00360dc is too long for obs80, removing the first character",
+      "Warning: trkSub f00360dc is too long for obs80, removing the first character",
+      "Warning: trkSub f00360dc is too long for obs80, removing the first character"
+    ]
   },
   "xmltompc80col/trksub_9chars.xml": {
     "error": "RuntimeError: invalid trkSub gf00360dc",
+    "output_written": true,
     "returncode": 1
   },
   "xmltompc80col/trksub_sub.xml": {
@@ -152,6 +263,25 @@
   },
   "xmltopsv/319.xml": {
     "returncode": 0
+  },
+  "xmltopsv/bad/bom.xml": {
+    "returncode": 0
+  },
+  "xmltopsv/bad/doctype.xml": {
+    "returncode": 0
+  },
+  "xmltopsv/bad/empty.xml": {
+    "error": "lxml.etree.XMLSyntaxError: Document is empty, line 1, column 1",
+    "output_written": false,
+    "returncode": 1
+  },
+  "xmltopsv/bad/obs_multiple_errors.xml": {
+    "returncode": 0
+  },
+  "xmltopsv/bad/unknown_record.xml": {
+    "error": "RuntimeError: Cannot have tag bogus in obsData",
+    "output_written": true,
+    "returncode": 1
   },
   "xmltopsv/band_conversions.xml": {
     "returncode": 0
@@ -164,6 +294,7 @@
   },
   "xmltopsv/obsResidual.xml": {
     "error": "TypeError: object of type 'cython_function_or_method' has no len()",
+    "output_written": true,
     "returncode": 1
   },
   "xmltopsv/obs_ITF_trksub.xml": {
@@ -174,6 +305,7 @@
   },
   "xmltopsv/obs_ref_28chars.xml": {
     "error": "RuntimeError: Illegal string Ann. Dearborn Obs. 4, 11, 9 for decimal value",
+    "output_written": true,
     "returncode": 1
   },
   "xmltopsv/obs_v2022.xml": {
@@ -190,14 +322,17 @@
   },
   "xmltopsv/standaloneResidual.xml": {
     "error": "KeyError: 'opticalResidual'",
+    "output_written": true,
     "returncode": 1
   },
   "xmltopsv/trksub_8char.xml": {
     "error": "RuntimeError: Illegal string c4d.410843.40.276 for decimal value",
+    "output_written": true,
     "returncode": 1
   },
   "xmltopsv/trksub_9chars.xml": {
     "error": "RuntimeError: Illegal string c4d.410843.40.276 for decimal value",
+    "output_written": true,
     "returncode": 1
   },
   "xmltopsv/trksub_sub.xml": {

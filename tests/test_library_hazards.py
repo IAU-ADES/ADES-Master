@@ -5,16 +5,27 @@ with bad input.  Tests marked xfail document a known hazard; they are
 strict, so fixing the hazard makes them fail until the marker is removed.
 """
 
-import filecmp
 import importlib
 import subprocess
 import sys
+from xml.parsers.expat import ExpatError
 
 import pytest
+from lxml.etree import XMLSyntaxError
 
 from ades import jsontoxml, mpc80coltoxml, psvtoxml, xmltojson, xmltompc80col, xmltopsv
 from ades import valall, valgeneral, valsubmit
-from golden_cases import BAD_DIR, INPUT_DIR, TESTS_DIR
+from golden_cases import (
+    BAD_DIR,
+    GOLDEN_DIR,
+    INPUT_DIR,
+    TESTS_DIR,
+    VALIDATIONS_JSON,
+    _normalise_report,
+    golden_output_name,
+    load_json,
+    read_output,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -28,56 +39,117 @@ def _xmltompc80col(i, o):
     return xmltompc80col.xmltompc80col(i, o)
 
 
+def _assert_golden(module, input_name, output):
+    """The output of a call is what the command line produced (the golden)"""
+    expected = read_output(GOLDEN_DIR / golden_output_name(module + "/" + input_name))
+    assert read_output(output) == expected, input_name
+
+
+# Each converter converts different files in turn, then the first again:
+# every output must match its golden, not just the other outputs.
 CONVERTERS = [
     pytest.param(
         psvtoxml.psvtoxml,
-        "2023MQ5.psv",
+        "psvtoxml",
+        ["2023MQ5.psv", "319.psv", "2023MQ5.psv"],
         id="psvtoxml",
         marks=pytest.mark.xfail(
             raises=SystemExit, strict=True,
             reason="parser state is module-global; the second call exits the process",
         ),
     ),
-    pytest.param(xmltopsv.xmltopsv, "obs_v2022.xml", id="xmltopsv"),
-    pytest.param(xmltojson.xmltojson, "obs_v2022.xml", id="xmltojson"),
-    pytest.param(jsontoxml.jsontoxml, "319.json", id="jsontoxml"),
-    pytest.param(mpc80coltoxml.mpc80coltoxml, "85_test.obs", id="mpc80coltoxml"),
+    pytest.param(
+        xmltopsv.xmltopsv, "xmltopsv", ["obs_v2022.xml", "319.xml", "obs_v2022.xml"],
+        id="xmltopsv",
+    ),
+    pytest.param(
+        xmltojson.xmltojson, "xmltojson", ["obs_v2022.xml", "319.xml", "obs_v2022.xml"],
+        id="xmltojson",
+    ),
+    pytest.param(jsontoxml.jsontoxml, "jsontoxml", ["319.json", "319.json"], id="jsontoxml"),
+    pytest.param(
+        mpc80coltoxml.mpc80coltoxml,
+        "mpc80coltoxml",
+        ["85_test.obs", "K20Q04A_test.obs", "85_test.obs"],
+        id="mpc80coltoxml",
+    ),
     pytest.param(
         _xmltompc80col,
-        "obs_v2022.xml",
+        "xmltompc80col",
+        ["obs_v2022.xml", "319.xml", "obs_v2022.xml"],
         id="xmltompc80col",
         marks=pytest.mark.xfail(
-            strict=True,
+            raises=NameError, strict=True,
             reason="writes to a module global only main() sets; no output argument",
         ),
     ),
 ]
 
 
-@pytest.mark.parametrize("convert, input_name", CONVERTERS)
-def test_converter_twice_in_one_process(convert, input_name, tmp_path):
-    first, second = tmp_path / "first", tmp_path / "second"
-    convert(str(INPUT_DIR / input_name), str(first))
-    convert(str(INPUT_DIR / input_name), str(second))
-    assert filecmp.cmp(str(first), str(second), shallow=False)
+@pytest.mark.parametrize("convert, module, input_names", CONVERTERS)
+def test_converter_repeatedly_in_one_process(convert, module, input_names, tmp_path):
+    for n, input_name in enumerate(input_names):
+        output = tmp_path / str(n)
+        convert(str(INPUT_DIR / input_name), str(output))
+        _assert_golden(module, input_name, output)
+
+
+# valid, then invalid, then valid again, in one process: the failure must
+# raise the expected exception and leave nothing behind for the next call
+VALID_INVALID_VALID = [
+    pytest.param(
+        psvtoxml.psvtoxml,
+        "psvtoxml",
+        "2023MQ5.psv",
+        INPUT_DIR / "fail_headers.psv",
+        RuntimeError,
+        id="psvtoxml",
+        marks=pytest.mark.xfail(
+            raises=SystemExit, strict=True, reason="psvtoxml calls exit() on bad input"
+        ),
+    ),
+    pytest.param(
+        xmltopsv.xmltopsv, "xmltopsv", "obs_v2022.xml", BAD_DIR / "empty.xml",
+        XMLSyntaxError, id="xmltopsv",
+    ),
+    pytest.param(
+        xmltojson.xmltojson, "xmltojson", "obs_v2022.xml", BAD_DIR / "empty.xml",
+        ExpatError, id="xmltojson",
+    ),
+]
+
+
+@pytest.mark.parametrize("convert, module, valid, invalid, error", VALID_INVALID_VALID)
+def test_converter_valid_invalid_valid(convert, module, valid, invalid, error, tmp_path):
+    convert(str(INPUT_DIR / valid), str(tmp_path / "first"))
+    _assert_golden(module, valid, tmp_path / "first")
+    with pytest.raises(error):
+        convert(str(invalid), str(tmp_path / "bad"))
+    convert(str(INPUT_DIR / valid), str(tmp_path / "again"))
+    _assert_golden(module, valid, tmp_path / "again")
 
 
 @pytest.mark.parametrize("validate", [valsubmit.valsubmit, valgeneral.valgeneral, valall.valall])
-def test_validator_twice_in_one_process(validate, tmp_path, monkeypatch):
+def test_validator_repeatedly_in_one_process(validate, tmp_path, monkeypatch):
+    """good, bad, good: each report is the one recorded for that file alone"""
+    goldens = load_json(VALIDATIONS_JSON)
+    name = validate.__name__
     monkeypatch.chdir(tmp_path)
-    validate(str(INPUT_DIR / "obs_v2022.xml"))
-    validate(str(BAD_DIR / "obs_multiple_errors.xml"))
-    validate(str(INPUT_DIR / "obs_v2022.xml"))
-    report = (tmp_path / (validate.__name__ + ".file")).read_text()
-    assert "has failed" not in report
+    for path in (
+        INPUT_DIR / "obs_v2022.xml",
+        BAD_DIR / "obs_multiple_errors.xml",
+        INPUT_DIR / "obs_v2022.xml",
+    ):
+        validate(str(path))
+        report = (tmp_path / (name + ".file")).read_text(encoding="utf-8")
+        case_id = name + "/" + path.relative_to(INPUT_DIR).as_posix()
+        assert _normalise_report(report) == goldens[case_id]["file"], case_id
 
 
 @pytest.mark.xfail(raises=SystemExit, strict=True, reason="psvtoxml calls exit() on bad input")
-def test_psvtoxml_bad_input_does_not_exit(tmp_path):
-    try:
+def test_psvtoxml_bad_input_raises(tmp_path):
+    with pytest.raises(RuntimeError):
         psvtoxml.psvtoxml(str(INPUT_DIR / "fail_headers.psv"), str(tmp_path / "out.xml"))
-    except RuntimeError:
-        pass
 
 
 def _psvtoxml_cli(name, tmp_path):
@@ -109,7 +181,10 @@ def test_psvtoxml_truncated_row_is_accepted(tmp_path):
     assert result.returncode == 0
 
 
-@pytest.mark.xfail(strict=True, reason="psvtoxml crashes with a NameError on these files")
+@pytest.mark.xfail(
+    raises=AssertionError, strict=True,
+    reason="psvtoxml crashes with a NameError traceback on these files",
+)
 @pytest.mark.parametrize("name", ["empty.psv", "too_many_fields.psv"])
 def test_psvtoxml_bad_input_reports_a_message(name, tmp_path):
     result = _psvtoxml_cli(name, tmp_path)

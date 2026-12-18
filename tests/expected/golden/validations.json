@@ -1,4 +1,1124 @@
 {
+  "cli valades/bad/obs_multiple_errors.xml": {
+    "returncode": 1,
+    "stderr": [
+      "lxml.etree.DocumentInvalid: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'., line 47"
+    ],
+    "stdout": []
+  },
+  "cli valades/bad/obs_multiple_errors.xml --report-all-errors": {
+    "returncode": 1,
+    "stdout": [
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ]
+  },
+  "cli valades/bad/unknown_record.xml": {
+    "returncode": 1,
+    "stderr": [
+      "lxml.etree.DocumentInvalid: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )., line 42"
+    ],
+    "stdout": []
+  },
+  "cli valades/bad/unknown_record.xml --report-all-errors": {
+    "returncode": 1,
+    "stdout": [
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ]
+  },
+  "cli valades/obs_v2022.xml": {
+    "returncode": 0,
+    "stdout": []
+  },
+  "cli valades/obs_v2022.xml --report-all-errors": {
+    "returncode": 0,
+    "stdout": []
+  },
+  "cli valall/bad/obs_multiple_errors.xml": {
+    "file": [
+      "submit has failed: ",
+      "submithuman has failed: ",
+      "general has failed: ",
+      "generalhuman has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'., line 47",
+      "",
+      "submithuman has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'., line 47",
+      "",
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'., line 47",
+      "",
+      "generalhuman has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'., line 47"
+    ]
+  },
+  "cli valall/bad/obs_multiple_errors.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'.",
+      "submithuman has failed: ",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'.",
+      "general has failed: ",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'.",
+      "generalhuman has failed: ",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'.",
+      "",
+      "submithuman has failed:",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'.",
+      "",
+      "general has failed:",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'.",
+      "",
+      "generalhuman has failed:",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ]
+  },
+  "cli valall/bad/unknown_record.xml": {
+    "file": [
+      "submit has failed: ",
+      "submithuman has failed: ",
+      "general has failed: ",
+      "generalhuman has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )., line 42",
+      "",
+      "submithuman has failed:",
+      "lxml.etree.DocumentInvalid: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )., line 42",
+      "",
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )., line 42",
+      "",
+      "generalhuman has failed:",
+      "lxml.etree.DocumentInvalid: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )., line 42"
+    ]
+  },
+  "cli valall/bad/unknown_record.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar ).",
+      "submithuman has failed: ",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar ).",
+      "general has failed: ",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar ).",
+      "generalhuman has failed: ",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar ).",
+      "",
+      "submithuman has failed:",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar ).",
+      "",
+      "general has failed:",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar ).",
+      "",
+      "generalhuman has failed:",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ]
+  },
+  "cli valall/obs_v2022.xml": {
+    "file": [
+      "submit is OK",
+      "submithuman is OK",
+      "general is OK",
+      "generalhuman is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK",
+      "submithuman is OK",
+      "general is OK",
+      "generalhuman is OK"
+    ]
+  },
+  "cli valall/obs_v2022.xml --report-all-errors": {
+    "file": [
+      "submit is OK",
+      "submithuman is OK",
+      "general is OK",
+      "generalhuman is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK",
+      "submithuman is OK",
+      "general is OK",
+      "generalhuman is OK"
+    ]
+  },
+  "cli valgeneral/319.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/319.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/bad/bom.xml": {
+    "file": [
+      "candidate file input/bad/bom.xml has no XML declaration",
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/bad/bom.xml has no XML declaration",
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/bad/bom.xml --report-all-errors": {
+    "file": [
+      "candidate file input/bad/bom.xml has no XML declaration",
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/bad/bom.xml has no XML declaration",
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/bad/doctype.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/bad/doctype.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/bad/empty.xml": {
+    "returncode": 1,
+    "stderr": [
+      "lxml.etree.XMLSyntaxError: Document is empty, line 1, column 1"
+    ],
+    "stdout": []
+  },
+  "cli valgeneral/bad/empty.xml --report-all-errors": {
+    "returncode": 1,
+    "stderr": [
+      "lxml.etree.XMLSyntaxError: Document is empty, line 1, column 1"
+    ],
+    "stdout": []
+  },
+  "cli valgeneral/bad/obs_multiple_errors.xml": {
+    "file": [
+      "general has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'., line 47"
+    ]
+  },
+  "cli valgeneral/bad/obs_multiple_errors.xml --report-all-errors": {
+    "file": [
+      "general has failed: ",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ]
+  },
+  "cli valgeneral/bad/unknown_record.xml": {
+    "file": [
+      "general has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )., line 42"
+    ]
+  },
+  "cli valgeneral/bad/unknown_record.xml --report-all-errors": {
+    "file": [
+      "general has failed: ",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ]
+  },
+  "cli valgeneral/band_conversions.xml": {
+    "file": [
+      "general has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 2"
+    ]
+  },
+  "cli valgeneral/band_conversions.xml --report-all-errors": {
+    "file": [
+      "general has failed: ",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ]
+  },
+  "cli valgeneral/gb_trksub.xml": {
+    "file": [
+      "candidate file input/gb_trksub.xml has no XML declaration",
+      "general has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/gb_trksub.xml has no XML declaration",
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 1"
+    ]
+  },
+  "cli valgeneral/gb_trksub.xml --report-all-errors": {
+    "file": [
+      "candidate file input/gb_trksub.xml has no XML declaration",
+      "general has failed: ",
+      "  line 1: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/gb_trksub.xml has no XML declaration",
+      "general has failed:",
+      "  line 1: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ]
+  },
+  "cli valgeneral/obs.xml": {
+    "file": [
+      "general has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 2"
+    ]
+  },
+  "cli valgeneral/obs.xml --report-all-errors": {
+    "file": [
+      "general has failed: ",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}.",
+      "  line 36: Element 'line': [facet 'maxLength'] The value has a length of '124'; this exceeds the allowed maximum length of '100'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}.",
+      "  line 36: Element 'line': [facet 'maxLength'] The value has a length of '124'; this exceeds the allowed maximum length of '100'."
+    ]
+  },
+  "cli valgeneral/obsResidual.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obsResidual.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obs_ITF_trksub.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obs_ITF_trksub.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obs_design.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obs_design.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obs_ref_28chars.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obs_ref_28chars.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obs_v2022.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obs_v2022.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obssubid_35char.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/obssubid_35char.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/old_style_provid.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/old_style_provid.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/provid_no_trksub.xml": {
+    "file": [
+      "candidate file input/provid_no_trksub.xml has no XML declaration",
+      "general has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/provid_no_trksub.xml has no XML declaration",
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 1"
+    ]
+  },
+  "cli valgeneral/provid_no_trksub.xml --report-all-errors": {
+    "file": [
+      "candidate file input/provid_no_trksub.xml has no XML declaration",
+      "general has failed: ",
+      "  line 1: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/provid_no_trksub.xml has no XML declaration",
+      "general has failed:",
+      "  line 1: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ]
+  },
+  "cli valgeneral/standaloneResidual.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/standaloneResidual.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/trksub_8char.xml": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/trksub_8char.xml --report-all-errors": {
+    "file": [
+      "general is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general is OK"
+    ]
+  },
+  "cli valgeneral/trksub_9chars.xml": {
+    "file": [
+      "general has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'., line 46"
+    ]
+  },
+  "cli valgeneral/trksub_9chars.xml --report-all-errors": {
+    "file": [
+      "general has failed: ",
+      "  line 46: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 61: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 76: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 91: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 106: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 121: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 136: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "  line 46: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 61: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 76: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 91: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 106: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 121: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 136: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'."
+    ]
+  },
+  "cli valgeneral/trksub_sub.xml": {
+    "file": [
+      "general has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 2"
+    ]
+  },
+  "cli valgeneral/trksub_sub.xml --report-all-errors": {
+    "file": [
+      "general has failed: ",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "general has failed:",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ]
+  },
+  "cli validate/bad/obs_multiple_errors.xml": {
+    "file": [
+      "xsd/general.xsd has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "xsd/general.xsd has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'., line 47"
+    ]
+  },
+  "cli validate/bad/obs_multiple_errors.xml --report-all-errors": {
+    "file": [
+      "xsd/general.xsd has failed: ",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "xsd/general.xsd has failed:",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ]
+  },
+  "cli validate/bad/unknown_record.xml": {
+    "file": [
+      "xsd/general.xsd has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "xsd/general.xsd has failed:",
+      "lxml.etree.DocumentInvalid: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )., line 42"
+    ]
+  },
+  "cli validate/bad/unknown_record.xml --report-all-errors": {
+    "file": [
+      "xsd/general.xsd has failed: ",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "xsd/general.xsd has failed:",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ]
+  },
+  "cli validate/obs_v2022.xml": {
+    "file": [
+      "xsd/general.xsd is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "xsd/general.xsd is OK"
+    ]
+  },
+  "cli validate/obs_v2022.xml --report-all-errors": {
+    "file": [
+      "xsd/general.xsd is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "xsd/general.xsd is OK"
+    ]
+  },
+  "cli valsubmit/319.xml": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/319.xml --report-all-errors": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/bad/bom.xml": {
+    "file": [
+      "candidate file input/bad/bom.xml has no XML declaration",
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/bad/bom.xml has no XML declaration",
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/bad/bom.xml --report-all-errors": {
+    "file": [
+      "candidate file input/bad/bom.xml has no XML declaration",
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/bad/bom.xml has no XML declaration",
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/bad/doctype.xml": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/bad/doctype.xml --report-all-errors": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/bad/empty.xml": {
+    "returncode": 1,
+    "stderr": [
+      "lxml.etree.XMLSyntaxError: Document is empty, line 1, column 1"
+    ],
+    "stdout": []
+  },
+  "cli valsubmit/bad/empty.xml --report-all-errors": {
+    "returncode": 1,
+    "stderr": [
+      "lxml.etree.XMLSyntaxError: Document is empty, line 1, column 1"
+    ],
+    "stdout": []
+  },
+  "cli valsubmit/bad/obs_multiple_errors.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'., line 47"
+    ]
+  },
+  "cli valsubmit/bad/obs_multiple_errors.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 47: Element 'ra': [facet 'maxExclusive'] The value '999.589699' must be less than '360.0'.",
+      "  line 47: Element 'ra': [facet 'pattern'] The value '999.589699' is not accepted by the pattern '([1-3][0-9]{2}|[1-9]?[0-9])?(\\.[0-9]{0,9})?'.",
+      "  line 61: Element 'nStars': 'abc' is not a valid value of the atomic type 'PosIntegerTypeW6'."
+    ]
+  },
+  "cli valsubmit/bad/unknown_record.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )., line 42"
+    ]
+  },
+  "cli valsubmit/bad/unknown_record.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 42: Element 'bogus': This element is not expected. Expected is one of ( optical, offset, occultation, radar )."
+    ]
+  },
+  "cli valsubmit/band_conversions.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 2"
+    ]
+  },
+  "cli valsubmit/band_conversions.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ]
+  },
+  "cli valsubmit/gb_trksub.xml": {
+    "file": [
+      "candidate file input/gb_trksub.xml has no XML declaration",
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/gb_trksub.xml has no XML declaration",
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 1"
+    ]
+  },
+  "cli valsubmit/gb_trksub.xml --report-all-errors": {
+    "file": [
+      "candidate file input/gb_trksub.xml has no XML declaration",
+      "submit has failed: ",
+      "  line 1: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/gb_trksub.xml has no XML declaration",
+      "submit has failed:",
+      "  line 1: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ]
+  },
+  "cli valsubmit/obs.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 2"
+    ]
+  },
+  "cli valsubmit/obs.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}.",
+      "  line 36: Element 'line': [facet 'maxLength'] The value has a length of '124'; this exceeds the allowed maximum length of '100'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}.",
+      "  line 36: Element 'line': [facet 'maxLength'] The value has a length of '124'; this exceeds the allowed maximum length of '100'."
+    ]
+  },
+  "cli valsubmit/obsResidual.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'orbProd': This element is not expected., line 62"
+    ]
+  },
+  "cli valsubmit/obsResidual.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 62: Element 'orbProd': This element is not expected."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 62: Element 'orbProd': This element is not expected."
+    ]
+  },
+  "cli valsubmit/obs_ITF_trksub.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'trkSub': '/022KW' is not a valid value of the union type 'TrkSubType'., line 43"
+    ]
+  },
+  "cli valsubmit/obs_ITF_trksub.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 43: Element 'trkSub': '/022KW' is not a valid value of the union type 'TrkSubType'.",
+      "  line 65: Element 'trkSub': '/022KW' is not a valid value of the union type 'TrkSubType'.",
+      "  line 87: Element 'trkSub': '/022KW' is not a valid value of the union type 'TrkSubType'.",
+      "  line 109: Element 'trkSub': '/15LQ20' is not a valid value of the union type 'TrkSubType'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 43: Element 'trkSub': '/022KW' is not a valid value of the union type 'TrkSubType'.",
+      "  line 65: Element 'trkSub': '/022KW' is not a valid value of the union type 'TrkSubType'.",
+      "  line 87: Element 'trkSub': '/022KW' is not a valid value of the union type 'TrkSubType'.",
+      "  line 109: Element 'trkSub': '/15LQ20' is not a valid value of the union type 'TrkSubType'."
+    ]
+  },
+  "cli valsubmit/obs_design.xml": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/obs_design.xml --report-all-errors": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/obs_ref_28chars.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ref': This element is not expected. Expected is one of ( disc, uncTime, notes, remarks )., line 62"
+    ]
+  },
+  "cli valsubmit/obs_ref_28chars.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 62: Element 'ref': This element is not expected. Expected is one of ( disc, uncTime, notes, remarks ).",
+      "  line 85: Element 'ref': This element is not expected. Expected is one of ( disc, uncTime, notes, remarks ).",
+      "  line 108: Element 'ref': This element is not expected. Expected is one of ( disc, uncTime, notes, remarks )."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 62: Element 'ref': This element is not expected. Expected is one of ( disc, uncTime, notes, remarks ).",
+      "  line 85: Element 'ref': This element is not expected. Expected is one of ( disc, uncTime, notes, remarks ).",
+      "  line 108: Element 'ref': This element is not expected. Expected is one of ( disc, uncTime, notes, remarks )."
+    ]
+  },
+  "cli valsubmit/obs_v2022.xml": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/obs_v2022.xml --report-all-errors": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/obssubid_35char.xml": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/obssubid_35char.xml --report-all-errors": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/old_style_provid.xml": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/old_style_provid.xml --report-all-errors": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/provid_no_trksub.xml": {
+    "file": [
+      "candidate file input/provid_no_trksub.xml has no XML declaration",
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/provid_no_trksub.xml has no XML declaration",
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 1"
+    ]
+  },
+  "cli valsubmit/provid_no_trksub.xml --report-all-errors": {
+    "file": [
+      "candidate file input/provid_no_trksub.xml has no XML declaration",
+      "submit has failed: ",
+      "  line 1: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "candidate file input/provid_no_trksub.xml has no XML declaration",
+      "submit has failed:",
+      "  line 1: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ]
+  },
+  "cli valsubmit/standaloneResidual.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'opticalResidual': This element is not expected. Expected is ( obsBlock )., line 3"
+    ]
+  },
+  "cli valsubmit/standaloneResidual.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 3: Element 'opticalResidual': This element is not expected. Expected is ( obsBlock )."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 3: Element 'opticalResidual': This element is not expected. Expected is ( obsBlock )."
+    ]
+  },
+  "cli valsubmit/trksub_8char.xml": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/trksub_8char.xml --report-all-errors": {
+    "file": [
+      "submit is OK"
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit is OK"
+    ]
+  },
+  "cli valsubmit/trksub_9chars.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'., line 46"
+    ]
+  },
+  "cli valsubmit/trksub_9chars.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 46: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 61: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 76: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 91: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 106: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 121: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 136: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 46: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 61: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 76: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 91: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 106: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 121: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'.",
+      "  line 136: Element 'trkSub': 'gf00360dc' is not a valid value of the union type 'TrkSubType'."
+    ]
+  },
+  "cli valsubmit/trksub_sub.xml": {
+    "file": [
+      "submit has failed: "
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "lxml.etree.DocumentInvalid: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}., line 2"
+    ]
+  },
+  "cli valsubmit/trksub_sub.xml --report-all-errors": {
+    "file": [
+      "submit has failed: ",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ],
+    "returncode": 0,
+    "stdout": [
+      "submit has failed:",
+      "  line 2: Element 'ades', attribute 'version': [facet 'enumeration'] The value '2017' is not an element of the set {'2022'}."
+    ]
+  },
   "valall/bad/obs_multiple_errors.xml": {
     "file": [
       "submit has failed: ",

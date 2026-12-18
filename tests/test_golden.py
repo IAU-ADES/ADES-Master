@@ -1,7 +1,8 @@
 """Converters and validators still produce the recorded golden outputs.
 
 When a change in behaviour is deliberate, run `python regenerate_golden.py`
-in this directory and commit the reviewed diff of expected/golden.
+in this directory and commit the reviewed diff of expected/golden.  Never
+regenerate them just to make a failing test pass: see README.md.
 """
 
 import pytest
@@ -45,9 +46,10 @@ def test_conversion(case_id, module, path, options, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "case_id, validator, path, all_errors",
+    "case_id, interface, validator, path, all_errors",
     validation_cases(),
     ids=[c[0] for c in validation_cases()],
 )
-def test_validation(case_id, validator, path, all_errors, tmp_path):
-    assert run_validation(validator, path, all_errors, tmp_path) == VALIDATIONS[case_id]
+def test_validation(case_id, interface, validator, path, all_errors, tmp_path):
+    outcome = run_validation(interface, validator, path, all_errors, tmp_path)
+    assert outcome == VALIDATIONS[case_id]

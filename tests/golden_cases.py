@@ -7,8 +7,11 @@ those files after a deliberate change, so the diff can be reviewed.
 
 Converters are run through their command-line entry points
 (`python -m ades.<module>`), which is the interface that must stay
-unchanged.  Validators are called in-process, because their results are
-reported through stdout and the `.file` they write in the current directory.
+unchanged.  Validators are run both ways: from the command line, recording
+the exit code, stdout, stderr and the `.file` they write, and called
+in-process, recording what the Python functions print and write.
+
+See README.md in this directory for how to run and regenerate them.
 """
 
 import contextlib
@@ -27,10 +30,21 @@ GOLDEN_DIR = TESTS_DIR / "expected" / "golden"
 CONVERSIONS_JSON = GOLDEN_DIR / "conversions.json"
 VALIDATIONS_JSON = GOLDEN_DIR / "validations.json"
 
-XML_INPUTS = sorted(INPUT_DIR.glob("*.xml"))
-PSV_INPUTS = sorted(INPUT_DIR.glob("*.psv")) + sorted(BAD_DIR.glob("*.psv"))
-OBS_INPUTS = sorted(INPUT_DIR.glob("*.obs"))
-JSON_INPUTS = sorted(INPUT_DIR.glob("*.json"))
+PROVENANCE = GOLDEN_DIR / "PROVENANCE.txt"
+
+# A converter that hangs must fail the test, not stall CI
+TIMEOUT = 300
+
+
+def _inputs(pattern):
+    """Good inputs, then the malformed ones in input/bad"""
+    return sorted(INPUT_DIR.glob(pattern)) + sorted(BAD_DIR.glob(pattern))
+
+
+XML_INPUTS = _inputs("*.xml")
+PSV_INPUTS = _inputs("*.psv")
+OBS_INPUTS = _inputs("*.obs")
+JSON_INPUTS = _inputs("*.json")
 
 
 def _rel(path):
@@ -69,28 +83,55 @@ def _last_line(text):
     return re.sub(r"\. Did you mean: .*\?$", "", line)
 
 
+def _returncode(returncode):
+    """The exit status as POSIX reports it.
+
+    Windows reports exit(-1) as 4294967295, where POSIX reports 255.  Only
+    that is folded: on POSIX a negative code means the process was killed
+    by a signal, which must not pass for an ordinary exit status.
+    """
+    if os.name == "nt":
+        return returncode & 0xFF
+    return returncode
+
+
+def _run(command, cwd):
+    return subprocess.run(
+        command, capture_output=True, text=True, cwd=str(cwd), timeout=TIMEOUT
+    )
+
+
+def _printed(text):
+    """What a tool printed, as lines with checkout paths made portable"""
+    return [_strip_paths(line) for line in text.splitlines() if line.strip()]
+
+
 def run_conversion(module, input_path, options, output_path):
     """Run one converter from the command line.
 
-    Returns a summary of the outcome: the exit code, and the last line the
-    tool wrote (its error message) when it failed.  The output itself is
-    left in output_path.
+    Returns a summary of the outcome: the exit code, and when it failed the
+    last line the tool wrote (its error message) and whether it left an
+    output file.  Anything a successful conversion prints is kept too.  The
+    output itself is left in output_path.
     """
     if os.path.exists(output_path):
         os.remove(output_path)
-    completed = subprocess.run(
+    completed = _run(
         [sys.executable, "-m", "ades." + module]
         + options
         + [str(input_path), str(output_path)],
-        capture_output=True,
-        text=True,
-        cwd=str(TESTS_DIR),
+        TESTS_DIR,
     )
-    # exit(-1) is 255 on POSIX but 4294967295 on Windows
-    outcome = {"returncode": completed.returncode & 0xFF}
+    outcome = {"returncode": _returncode(completed.returncode)}
     if completed.returncode != 0:
         error = _last_line(completed.stderr) or _last_line(completed.stdout)
         outcome["error"] = error and _strip_paths(error)
+        outcome["output_written"] = os.path.exists(output_path)
+    else:
+        for stream in ("stdout", "stderr"):
+            printed = _printed(getattr(completed, stream))
+            if printed:
+                outcome[stream] = printed
     return outcome
 
 
@@ -109,7 +150,7 @@ def read_output(path):
 # validators
 
 
-VALIDATION_INPUTS = XML_INPUTS + sorted(BAD_DIR.glob("*.xml"))
+VALIDATION_INPUTS = XML_INPUTS
 # The multi-schema and explicit-schema validators run the same code as
 # valsubmit/valgeneral, so a few representative files are enough.
 VALIDATION_SHORT_LIST = [
@@ -119,26 +160,50 @@ VALIDATION_SHORT_LIST = [
 ]
 
 
+CALL = "call"  # the Python function, called in-process
+CLI = "cli"    # the command-line tool
+
+
 def validation_cases():
-    """(case_id, validator, input path, all_errors) for every validation"""
+    """(case_id, interface, validator, input path, all_errors) for every validation
+
+    Command-line cases have ids starting "cli "; the others call the
+    Python functions.  valades has no function to call: it is run from the
+    command line only.
+    """
     cases = []
-    for all_errors in (False, True):
-        mode = " --report-all-errors" if all_errors else ""
-        for path in VALIDATION_INPUTS:
-            for validator in ("valsubmit", "valgeneral"):
-                cases.append((validator + "/" + _rel(path) + mode, validator, path, all_errors))
-        for path in VALIDATION_SHORT_LIST:
-            for validator in ("valall", "validate"):
-                cases.append((validator + "/" + _rel(path) + mode, validator, path, all_errors))
+    for interface, prefix in ((CALL, ""), (CLI, "cli ")):
+        for all_errors in (False, True):
+            mode = " --report-all-errors" if all_errors else ""
+
+            def add(validator, path):
+                case_id = prefix + validator + "/" + _rel(path) + mode
+                cases.append((case_id, interface, validator, path, all_errors))
+
+            for path in VALIDATION_INPUTS:
+                for validator in ("valsubmit", "valgeneral"):
+                    add(validator, path)
+            for path in VALIDATION_SHORT_LIST:
+                for validator in ("valall", "validate"):
+                    add(validator, path)
+                if interface == CLI:
+                    add("valades", path)
     return cases
 
 
 GENERAL_XSD = TESTS_DIR.parent / "xsd" / "general.xsd"
 
 
+def _package_dir():
+    import ades
+
+    return str(Path(ades.__file__).resolve().parent)
+
+
 def _strip_paths(text):
     """Replace absolute paths by portable relative ones"""
     text = text.replace(str(GENERAL_XSD), "xsd/general.xsd")
+    text = text.replace(_package_dir() + os.sep, "<ades>/")
     for directory, name in ((BAD_DIR, "input/bad/"), (INPUT_DIR, "input/")):
         text = text.replace(str(directory) + os.sep, name)
     # lxml names a file by its path, or on Windows by a file: URL
@@ -169,8 +234,55 @@ def _normalise_report(text):
     return kept
 
 
-def run_validation(validator, input_path, all_errors, workdir):
-    """Call a validator in-process from workdir; return what it reported."""
+def run_validation(interface, validator, input_path, all_errors, workdir):
+    """Run a validator from workdir, from the command line or in-process.
+
+    Returns what it reported: stdout and the .file it wrote, as lines, and
+    for the command line its exit code and stderr, or for a call the
+    exception it raised.
+    """
+    if interface == CLI:
+        return _run_validation_cli(validator, input_path, all_errors, workdir)
+    return _call_validation(validator, input_path, all_errors, workdir)
+
+
+def _report_file(validator, workdir):
+    report_file = Path(workdir) / (validator + ".file")
+    if report_file.exists():
+        report_file.unlink()
+    return report_file
+
+
+def _run_validation_cli(validator, input_path, all_errors, workdir):
+    from ades import adesutility
+
+    schema = {
+        "validate": [str(GENERAL_XSD)],
+        "valades": [adesutility.adesmaster, adesutility.schemaxslts["general"]],
+    }.get(validator, [])
+    report_file = _report_file(validator, workdir)
+    # the flag goes first: argparse on Python < 3.12 rejects it between
+    # two positional arguments
+    completed = _run(
+        [sys.executable, "-m", "ades." + validator]
+        + (["--report-all-errors"] if all_errors else [])
+        + schema
+        + [str(input_path)],
+        workdir,
+    )
+    outcome = {
+        "returncode": _returncode(completed.returncode),
+        "stdout": _normalise_report(completed.stdout),
+    }
+    stderr = _normalise_report(completed.stderr)
+    if stderr:
+        outcome["stderr"] = stderr
+    if report_file.exists():
+        outcome["file"] = _normalise_report(report_file.read_text(encoding="utf-8"))
+    return outcome
+
+
+def _call_validation(validator, input_path, all_errors, workdir):
     from ades import valall, valgeneral, validate, valsubmit
 
     calls = {
@@ -179,9 +291,7 @@ def run_validation(validator, input_path, all_errors, workdir):
         "valall": lambda: valall.valall(str(input_path), all_errors),
         "validate": lambda: validate.validate(str(GENERAL_XSD), str(input_path), all_errors),
     }
-    report_file = Path(workdir) / (validator + ".file")
-    if report_file.exists():
-        report_file.unlink()
+    report_file = _report_file(validator, workdir)
 
     stdout = io.StringIO()
     previous = os.getcwd()
