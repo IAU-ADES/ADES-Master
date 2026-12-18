@@ -1,9 +1,10 @@
-# Reading and validating ADES from Python
+# Reading, validating and writing ADES from Python
 
-`iau-ades` reads ADES XML and PSV into memory with `ades.read()`, and
-validates it with `ades.validate_document()`. It is the same code the command-line
-converters and validators use, so every tool that reads or validates ADES
-this way does it the same way.
+`iau-ades` reads ADES XML and PSV into memory with `ades.read()`,
+validates it with `ades.validate_document()`, and writes it as text with
+`doc.to_xml()` and `doc.to_psv()`. It is the same code the command-line
+converters and validators use, so every tool that reads, validates or
+writes ADES this way does it the same way.
 
 > **Reading is not validating.** `ades.read()` succeeds for any document it
 > can read without losing part of it. That does not mean the document is
@@ -364,12 +365,64 @@ def check_submission(data: bytes) -> dict:
     }
 ```
 
-## Read-only
+## Writing
 
-An `AdesDocument` is a view of the file as it was read. Changing
-`doc.tree` is not supported: records, record numbers and sources describe
-the file as read, and a `Record`'s `fields` are a snapshot taken when the
-record was created. Writing documents is planned for a later version.
+```python
+doc = ades.read(pathlib.Path("submission.psv"))
+doc.to_xml()     # the XML text psvtoxml writes for this file
+doc.to_psv()     # the PSV text xmltopsv writes for it
+```
+
+Both return a `str` ending in a newline, the same text, character for
+character, as the command-line converters write with their default UTF-8:
+`xmltopsv` is now a wrapper around the writer `to_psv()` uses, and
+`psvtoxml` builds its tree with the parser `read()` uses.
+
+- **`to_xml()`** is indented, with an XML declaration naming UTF-8: encode
+  it as UTF-8 to write a file. Reading it back gives the same tree.
+- **`to_psv()`** lays the fields out in columns as `xmltopsv` does, and
+  leaves out XML comments, which PSV has no place for (`xmltopsv` fails on
+  them). Reading it back gives the same records, contexts and non-empty
+  values. Empty fields are not written: PSV cannot tell an empty field
+  from an absent one.
+- **`to_psv()` raises `AdesError`**, with the line of the element
+  concerned in the file that was read, for what PSV cannot hold:
+  - a stand-alone residual (`opticalResidual`, `radarResidual`), which has
+    no PSV format;
+  - an unknown record type, or record types mixed in one `obsData`;
+  - a known defect of the layout it shares with `xmltopsv`: a value with
+    a "." in a field it takes for a number, such as a `ref` of
+    `Ann. Dearborn Obs. 4, 11, 9`, is refused.
+
+Writing 100,000 observations takes about 1 second as PSV and 0.1 seconds
+as XML.
+
+### Changing a document
+
+`to_xml()` and `to_psv()` write the tree as it is, so a tool can read a
+file, change it through `record.element` or `doc.tree` with lxml, and
+write it back:
+
+```python
+for record in doc.records():
+    if record.get("stn") == "F51":
+        etree.SubElement(record.element, "remarks").text = "checked"
+psv = doc.to_psv()
+```
+
+Changes are not checked as they are made: validate what you write, by
+reading it again, `ades.validate_document(ades.read(psv))`. A field must
+go where ADES orders it among its siblings for the XML to validate; PSV
+puts fields in its own order.
+
+Nothing else follows a change. Records, record numbers and sources
+describe the file as it was read, and a `Record`'s `fields` are a
+snapshot taken when the record was created. Read the written text again
+for an up-to-date document.
+
+What "annotating" a submission should mean in ADES (new fields,
+`remarks`, or a separate result document) is not settled; #103 leaves it
+open.
 
 ## Where the API and the command-line tools differ
 
@@ -390,9 +443,10 @@ few places the API is stricter or more forgiving:
 
 ## Threads and large files
 
-Separate calls of `ades.read()` and `ades.validate_document()` may run in parallel
-threads: each thread validates with its own copy of the schemas. A
-document should be used by one thread at a time.
+Separate calls of `ades.read()`, `ades.validate_document()`,
+`to_xml()` and `to_psv()` may run in parallel threads: each thread
+validates with its own copy of the schemas, and writing keeps its state in
+the call. A document should be used by one thread at a time.
 
 Reading a PSV file takes about 5 seconds per 100,000 observations, and
 holds the XML tree plus one source entry per observation and context line.

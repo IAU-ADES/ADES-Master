@@ -320,9 +320,10 @@ class AdesDocument:
     PSV file.  format is "xml" or "psv", and version the version the file
     declares.
 
-    The tree is there to be read.  Changing it is not supported: records,
-    record numbers and sources describe the file as it was read, and may
-    not follow a changed tree.
+    The tree is there to be read.  to_xml() and to_psv() write it as it
+    is, changes included; but records, record numbers and sources describe
+    the file as it was read, and may not follow a changed tree, so neither
+    may validate_document().
     """
 
     def __init__(self, tree, format: str, source_lines: Optional[dict] = None,
@@ -419,6 +420,49 @@ class AdesDocument:
         if element is None:
             return None
         return ObsContext(element, Source(self.format, self._line(element)))
+
+    # ------------------------------------------------------------------
+    # writing
+
+    def to_xml(self) -> str:
+        """The document as ADES XML text, as psvtoxml writes it.
+
+        Indented, with an XML declaration naming UTF-8: encode it as UTF-8
+        to write a file.  The tree is written as it is now.
+        """
+        from ades.xmlutility import serializeXML
+
+        return serializeXML(self.tree, encoding="UTF-8").decode("utf-8")
+
+    def to_psv(self) -> str:
+        """The document as ADES PSV text, as xmltopsv writes it.
+
+        XML comments are left out: PSV has no place for them (xmltopsv
+        fails on them).  Raises AdesError, with the line of the element
+        concerned in the file that was read, for a document PSV cannot
+        hold: a record type it has no format for (the stand-alone
+        residuals), an unknown one, or record types mixed in one obsData;
+        and where the layout xmltopsv uses cannot place a value (a known
+        defect: a text value with a "." where it expects a number).
+        """
+        from ades.psvwriter import PSVWriter
+
+        writer = PSVWriter(ignore_comments=True)
+        for child in self.tree.getroot():
+            if isinstance(child.tag, str) and child.tag != "obsBlock" \
+                    and child.tag in writer.allowedAdesSet \
+                    and child.tag not in writer.psvFormatDict:
+                raise AdesError("cannot write PSV: there is no PSV format for <{}> "
+                                "outside an obsBlock".format(child.tag),
+                                line=self._line(child))
+        lines: List[str] = []
+        try:
+            writer.write(self.tree.getroot(), lines.append)
+        except RuntimeError as e:
+            element = writer.element
+            raise AdesError("cannot write PSV: " + str(e),
+                            line=self._line(element) if element is not None else None) from e
+        return "\n".join(lines) + "\n"
 
     def __repr__(self) -> str:
         return "<AdesDocument {} version={!r}>".format(self.format, self.version)
