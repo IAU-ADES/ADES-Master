@@ -233,9 +233,7 @@
     "returncode": 0
   },
   "xmltompc80col/old_style_provid.xml": {
-    "error": "RuntimeError: invalid provID A899 CA",
-    "output_written": true,
-    "returncode": 1
+    "returncode": 0
   },
   "xmltompc80col/provid_no_trksub.xml": {
     "returncode": 0

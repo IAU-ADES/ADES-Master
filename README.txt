@@ -9,6 +9,10 @@
        #   was dropped ("Fit e5;" became "Fit e5")
        # psvtoxml: a keyword header naming a field twice is refused, with exit code
        #   255 and no output file; only the last of the two values was kept (issue #106)
+       # xmltompc80col: a provID written the pre-1925 way, such as A861 EA (1861 EA),
+       #   is packed as I61E00A, as its year; it failed with "invalid provID"
+       #   (issue #100).  mpc80coltoxml unpacks I61E00A as A861 EA, the MPC's form
+       #   for a year before 1925, where it wrote 1861 EA
        # Validators (valsubmit, valgeneral, valall, validate, valades) return a
        #   ValidationResult (ok, errors, has_xml_declaration); report=False stops them
        #   printing and writing <schema_name>.file.  The default is unchanged
