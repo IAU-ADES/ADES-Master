@@ -16,18 +16,21 @@ observations are valid ADES is left to validation.  See doc/python-api.md.
 from __future__ import annotations
 
 import codecs
+import datetime
+import decimal
 import io
 import os
+import re
 import types
 from dataclasses import dataclass
-from typing import BinaryIO, Dict, Iterator, List, Optional, Tuple, Union
+from typing import BinaryIO, Dict, Iterator, List, NamedTuple, Optional, Tuple, Union
 
 from lxml import etree
 
 from ades._xmltext import has_fields, own_text
 from ades.errors import AdesError
 
-__all__ = ["read", "AdesDocument", "Record", "ObsContext", "Source", "RECORD_TYPES"]
+__all__ = ["read", "AdesDocument", "Record", "ObsContext", "Source", "ObjectId", "RECORD_TYPES"]
 
 #: The observation record types ADES defines: the children of obsData in
 #: adesmaster.xml (a test checks that they agree).
@@ -80,6 +83,15 @@ class Source:
         return line
 
 
+class ObjectId(NamedTuple):
+    """The identifier a record uses: field is permID, provID, artSat or trkSub."""
+
+    field: str
+    value: str
+
+
+_NUMBER = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
+_INTEGER = re.compile(r"^[+-]?\d+$")
 class ObsContext:
     """The obsContext of an obsBlock: observatory, submitter, telescope...
 
@@ -136,6 +148,10 @@ class Record:
 
     A Record is a snapshot taken when it is created: changing element
     does not change fields.
+
+    object_id(), position_kind() and position_fields() say what a record
+    observed and how, from the rules of adesmaster.xml.  get_float(),
+    get_int(), get_decimal() and get_time() convert a value on request.
     """
 
     __slots__ = ("type", "fields", "context", "source", "element")
@@ -161,6 +177,106 @@ class Record:
 
     def __contains__(self, name: str) -> bool:
         return name in self.fields
+
+    def _value(self, name: str) -> Optional[str]:
+        value = self.fields.get(name)
+        if value is None or value.strip() == "":
+            return None
+        return value.strip()
+
+    # ------------------------------------------------------------------
+    # what the record observed, and how
+
+    def object_id(self) -> Optional[ObjectId]:
+        """The identifier the record uses, and the field it is in.
+
+        permID, then provID, then artSat (adesmaster.xml's MPCID group);
+        failing those, trkSub, which names an unidentified tracklet.
+        None if the record has none of them, which validation rejects.
+        """
+        from ades.fields import IDENTIFIER_FIELDS
+
+        for name in IDENTIFIER_FIELDS:
+            value = self._value(name)
+            if value is not None:
+                return ObjectId(name, value)
+        return None
+
+    def position_fields(self) -> Optional[Tuple[str, str]]:
+        """The pair of fields giving the record's position.
+
+        ("ra", "dec") for an optical record; ("deltaRA", "deltaDec") or
+        ("dist", "pa") for the offset of an offset or occultation record.
+        None if the record has no complete pair: a radar record, or one
+        with half of a pair, which validation rejects.
+        """
+        from ades.fields import POSITION_FIELDS
+
+        for _, pair in POSITION_FIELDS:
+            if all(self._value(name) is not None for name in pair):
+                return pair
+        return None
+
+    def position_kind(self) -> Optional[str]:
+        """"absolute" (ra/dec), "offset" (deltaRA/deltaDec or dist/pa), or None."""
+        from ades.fields import POSITION_FIELDS
+
+        pair = self.position_fields()
+        return None if pair is None else dict((p, k) for k, p in POSITION_FIELDS)[pair]
+
+    # ------------------------------------------------------------------
+    # typed values, on request
+
+    def _invalid(self, name: str, value: str, reason: str) -> AdesError:
+        where = "record {}".format(self.source.record) if self.source.record else self.type
+        return AdesError("{} of {}: {!r} is {}".format(name, where, value, reason),
+                         line=self.source.line)
+
+    def get_float(self, name: str) -> Optional[float]:
+        """A field as a float; None if absent or empty.
+
+        Raises AdesError, with the record's line, for a value that is not
+        a decimal number (including nan and inf).
+        """
+        value = self._value(name)
+        if value is None:
+            return None
+        if not _NUMBER.match(value):
+            raise self._invalid(name, value, "not a number")
+        return float(value)
+
+    def get_decimal(self, name: str) -> Optional[decimal.Decimal]:
+        """A field as a Decimal, keeping every digit written; None if absent or empty."""
+        value = self._value(name)
+        if value is None:
+            return None
+        if not _NUMBER.match(value):
+            raise self._invalid(name, value, "not a number")
+        return decimal.Decimal(value)
+
+    def get_int(self, name: str) -> Optional[int]:
+        """A field as an int; None if absent or empty.  AdesError if not an integer."""
+        value = self._value(name)
+        if value is None:
+            return None
+        if not _INTEGER.match(value):
+            raise self._invalid(name, value, "not an integer")
+        return int(value)
+
+    def get_time(self, name: str = "obsTime") -> Optional[datetime.datetime]:
+        """A time field as an aware UTC datetime; None if absent or empty.
+
+        Raises AdesError for a value that is not an ADES time, and for one
+        datetime cannot hold exactly: a leap second, or a fraction finer
+        than a microsecond.  get() returns the text whatever it is.
+        """
+        value = self._value(name)
+        if value is None:
+            return None
+        try:
+            return _parse_time(value)
+        except ValueError as e:
+            raise self._invalid(name, value, str(e)) from None
 
     def __repr__(self) -> str:
         return "<Record {} at {}>".format(self.type, self.source)

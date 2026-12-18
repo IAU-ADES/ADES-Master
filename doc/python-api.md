@@ -92,6 +92,52 @@ doc.tree        # the lxml tree, as psvtoxml would write it for a PSV file
 - **A field holding other elements** (only `localUse` may) is not in
   `fields`; use `record.element`.
 
+## What a record observed, and typed values
+
+```python
+record.object_id()          # ObjectId(field="permID", value="433"), or None
+record.position_kind()      # "absolute", "offset" or None
+record.position_fields()    # ("ra", "dec"), ("deltaRA", "deltaDec"), ("dist", "pa"), or None
+record.get_float("ra")      # 215.1, or None if absent or empty
+record.get_decimal("ra")    # Decimal("215.100"): every digit as written
+record.get_int("nStars")    # 183
+record.get_time()           # obsTime as an aware UTC datetime
+```
+
+- **`object_id()`** follows `adesmaster.xml`: `permID`, then `provID`, then
+  `artSat`; failing those, `trkSub`, which names an unidentified tracklet.
+  `None` if there is none, which validation rejects.
+- **`position_kind()`** is `"absolute"` for `ra`/`dec` (optical records) and
+  `"offset"` for `deltaRA`/`deltaDec` or `dist`/`pa` (offset and occultation
+  records). It is `None` for radar, and for a record with only half of a
+  pair, which validation rejects.
+- **Typed values are on request**: `fields` stays strings. Each getter
+  returns `None` for a field that is absent or empty, and raises
+  `AdesError`, with the record's line, for a value it cannot read:
+  `"line 16: nStars of record 2: 'x' is not an integer"`. Numbers must be
+  plain decimals: `nan` and `inf` are refused.
+- **`get_time()`** refuses what a `datetime` cannot hold exactly: a leap
+  second (`23:59:60`), which ADES allows, and a fraction finer than a
+  microsecond. Use `get()` for the text.
+
+### Fields of each record type
+
+```python
+ades.required_fields("optical")   # ("mode", "stn", "obsTime", "ra", "dec", "astCat")
+ades.allowed_fields("optical")    # every field it may have, in ADES order
+ades.allowed_fields("observatory")
+```
+
+Both come from `adesmaster.xml`, so a caller need not keep its own lists.
+They take a record type or any ADES element with fields, and raise
+`ValueError` for anything else.
+
+- `required_fields()` leaves out fields of which one of several must be
+  present: the identifier, an offset pair, radar's `doppler` or `delay`.
+- `allowed_fields()` includes fields the MPC fills in (`obsID`, `trkID`,
+  residuals...), which the submit schema refuses. `ades.validate_document()` is the
+  authority on a document.
+
 ## Where things are in the file
 
 `record.source` says where a record is, in the file the user wrote:
