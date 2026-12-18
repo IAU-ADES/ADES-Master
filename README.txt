@@ -1,3 +1,18 @@
+18-Dec-2026 - Package hygiene: license, metadata, version, typing; versioning policy
+       # Licensed under BSD 3-Clause (LICENSE); the package had no license before
+       # Semantic versioning from 1.0.0: VERSIONING.md says what is public and
+       #   which version number each kind of change needs
+       # iau-ades no longer installs json5 and pyyaml, which it never used: code
+       #   that imports yaml or json5 must list them in its own dependencies
+       # ades.__version__ gives the installed version; ades.__all__ lists the
+       #   supported library API (doc/python-api.md, "Public API and stability")
+       # The package ships py.typed, for type checkers
+       # Package metadata: description, license, classifiers and project URLs
+       # Removed the Python 2 `from __future__` imports, which do nothing on Python 3
+       # Building needs setuptools 77 or later
+       # Nothing was moved, renamed or removed: every module, function, command
+       #   and data file is where it was, and the commands behave as before
+
 17-Dec-2026 - Added writing in memory (issue #103, step 5)
        # doc.to_xml() and doc.to_psv() return the text psvtoxml and xmltopsv
        #   write.  to_psv() loses nothing silently: ades.AdesError, with the line,

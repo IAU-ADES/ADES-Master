@@ -467,6 +467,27 @@ few places the API is stricter or more forgiving:
 | A text field with several ".", such as a `ref` of `Ann. Dearborn Obs. 4, 11, 9` | written | refused |
 | XML comments between elements | left out | fails |
 
+## Public API and stability
+
+The supported library API is what `ades` exports, its `__all__`:
+
+| Name | What it is |
+|---|---|
+| `read()` | read XML or PSV into an `AdesDocument` |
+| `validate_document()` | validate a document, giving a `ValidationReport` of `Issue`s |
+| `AdesDocument`, `Record`, `ObsContext`, `Source`, `ObjectId` | a document and its records, contexts, sources and designations |
+| `Issue`, `ValidationReport` | the results of validating |
+| `AdesError` | raised for a document that cannot be read or written |
+| `always_required_fields()`, `allowed_fields()` | field lists from `adesmaster.xml` |
+| `__version__` | the package's version, such as `"1.0.0"` (`"unknown"` in a checkout that was never built) |
+
+The command-line tools (`valsubmit.py`, `psvtoxml.py` and the others),
+and the existing functions of their modules (`psvtoxml.psvtoxml()`,
+`valsubmit.valsubmit()` and the rest), remain supported for
+compatibility. Everything else in `ades.*` is internal and may change in
+any release. `VERSIONING.md` says which version number each kind of
+change needs.
+
 ## Threads and large files
 
 Separate calls of `ades.read()`, `ades.validate_document()`,
