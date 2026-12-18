@@ -44,8 +44,9 @@ ades.read(source, *, format=None, encoding=None)
 - **`encoding`** applies to bytes and files. Without it, a document is read
   as UTF-8, or as UTF-16 or UTF-32 when it starts with a byte-order mark;
   an XML document may also declare its encoding. Anything else, such as
-  Latin-1 or UTF-16 without a byte-order mark, needs `encoding=`. The
-  reader never guesses.
+  Latin-1 or UTF-16 without a byte-order mark, needs `encoding=`, which
+  takes any name Python knows, for XML as for PSV (`"latin-1"`,
+  `"utf-16-le"`). The reader never guesses.
 
 XML is parsed without loading DTDs, expanding entities or using the
 network, and a document with a `<!DOCTYPE>` is refused: ADES has no use for
@@ -77,7 +78,9 @@ doc.tree        # the lxml tree, as psvtoxml would write it for a PSV file
 ```
 
 - **Every value is a string**, exactly as written. Nothing is converted, so
-  no precision, trailing zero, sign or leading zero is lost.
+  no precision, trailing zero, sign or leading zero is lost. A comment
+  inside an XML value is not part of it: `<ra>325.5<!-- -->89699</ra>` is
+  `"325.589699"`, as the schema reads it.
 - **Records come in file order**, with the records of every `obsBlock`, and
   any written outside an `obsBlock` (whose `context` is `None`).
 - **A record of an unknown type** is returned with its element name as

@@ -669,3 +669,64 @@ def test_libxml2_limits_apply():
     tested"""
     with pytest.raises(ades.AdesError, match="Excessive depth"):
         ades.read("<ades version='2022'>" + "<a>" * 300 + "</a>" * 300 + "</ades>")
+
+
+# ----------------------------------------------------------------------
+# a value with a comment in it: its text continues after the comment
+
+
+COMMENTED = {
+    "<ra>325.589699</ra>": "<ra>325.5<!-- note -->89699</ra>",
+    "<mpcCode>T12</mpcCode>": "<mpcCode>T<!-- note -->12</mpcCode>",
+    "<obsTime>2023-06-15T13:44:30.18Z</obsTime>":
+        "<obsTime>2023-06-15T13:44<?pi x?>:30.18Z</obsTime>",
+}
+
+
+def commented_xml():
+    text = (INPUT_DIR / "obs_v2022.xml").read_text(encoding="utf-8")
+    for plain, commented in COMMENTED.items():
+        assert text.count(plain) == 1
+        text = text.replace(plain, commented)
+    return text
+
+
+def test_values_continue_after_a_comment():
+    doc = ades.read(commented_xml())
+    record = next(doc.records())
+    assert record["ra"] == "325.589699"
+    assert record["obsTime"] == "2023-06-15T13:44:30.18Z"
+    assert record.context.get("observatory", "mpcCode") == "T12"
+    # the same values as the file without comments
+    plain = next(ades.read(INPUT_DIR / "obs_v2022.xml").records())
+    assert dict(record.fields) == dict(plain.fields)
+
+
+def test_a_comment_does_not_make_a_field_hold_elements():
+    text = commented_xml().replace("<ra>325.5<!-- note -->89699</ra>",
+                                   "<ra><!-- before -->325.589699<!-- after --></ra>")
+    assert next(ades.read(text).records())["ra"] == "325.589699"
+
+
+# ----------------------------------------------------------------------
+# an encoding named for XML as for PSV: Python's names, not only libxml2's
+
+
+@pytest.mark.parametrize("encoding, codec", [
+    ("latin-1", "latin-1"), ("iso8859-1", "latin-1"), ("utf-16-le", "utf-16-le"),
+    ("utf-16le", "utf-16-le"), ("utf-8-sig", "utf-8-sig"), ("cp1252", "cp1252"),
+])
+def test_xml_encoding_names(encoding, codec):
+    text = (INPUT_DIR / "obs_v2022.xml").read_text(encoding="utf-8")
+    text = text.replace("<name>", "<name>Pérez ", 1)
+    doc = ades.read(text.encode(codec), encoding=encoding)
+    assert "Pérez" in (doc.tree.getroot().find(".//name").text)
+    assert len(list(doc.records())) == len(list(ades.read(text).records()))
+
+
+def test_xml_decode_error_has_its_line():
+    data = b"<?xml version='1.0'?>\n<ades version='2022'>\n<x>\xff</x></ades>"
+    with pytest.raises(ades.AdesError) as excinfo:
+        ades.read(data, encoding="utf-8")
+    assert excinfo.value.line == 3
+    assert excinfo.value.message.startswith("cannot decode XML as utf-8")
