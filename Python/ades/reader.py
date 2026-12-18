@@ -169,7 +169,7 @@ class Record:
     A Record is a snapshot taken when it is created: changing element
     does not change fields.
 
-    designation(), object_id(), position_kind() and position_fields() say
+    designation(), position_kind() and position_fields() say
     what a record observed and how, from the rules of adesmaster.xml.
     get_float(), get_int(), get_decimal() and get_time() convert a value on
     request.  None of them checks that the record is valid ADES: that is
@@ -214,6 +214,12 @@ class Record:
 
         permID, then provID, then artSat (adesmaster.xml's MPCID group), or
         None.  A designation names the same object in any file.
+
+        An unidentified tracklet has none: its trkSub, record.get("trkSub"),
+        is chosen by the observer and unique only within its submission, so
+        it is no key across files.  designation() does not check that the
+        record has what its type requires: a radar record needs one, an
+        optical record a designation or a trkSub.
         """
         from ades.fields import DESIGNATION_FIELDS
 
@@ -222,26 +228,6 @@ class Record:
             if value is not None:
                 return ObjectId(name, value)
         return None
-
-    def object_id(self) -> Optional[ObjectId]:
-        """The designation, or failing one the record's trkSub.
-
-        A label for what the record observed, as an optical record must
-        give one: but a trkSub is chosen by the observer and is unique only
-        within its submission, so two files can use the same trkSub for
-        unrelated tracklets.  Do not use object_id() as a key across files:
-        use designation(), and trkSub together with its submission.
-
-        It reads the fields, and does not check that they are enough for
-        the record type: a radar record needs a designation, and trkSub
-        alone does not make one valid.  None if there is neither.
-        """
-        found = self.designation()
-        if found is None:
-            value = self._value("trkSub")
-            if value is not None:
-                found = ObjectId("trkSub", value)
-        return found
 
     def _position(self) -> Optional[Tuple[str, Tuple[str, str]]]:
         from ades.fields import POSITION_FIELDS

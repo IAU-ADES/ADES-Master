@@ -1,15 +1,12 @@
 17-Dec-2026 - Added convenience accessors (issue #103, step 4)
-       # record.designation(): permID, provID or artSat, and its field
-       # record.object_id(): the designation, or failing one trkSub; a label, not
-       #   a key across files, as a trkSub is unique only within its submission
+       # record.designation(): permID, provID or artSat, and its field; a trkSub
+       #   is unique only within its submission, so it is no key across files
        # record.position_kind() and position_fields(): ra/dec, or an offset pair,
        #   by record type
        # record.get_float(), get_decimal(), get_int(), get_time(): None if absent,
        #   ades.AdesError with the line if the value cannot be read or held
-       # ades.required_fields() and ades.allowed_fields(element, schema=None), from
-       #   adesmaster.xml and the submit and general schemas
-       # validate_document() compares obsTime exactly: leap seconds, 24:00:00 and
-       #   fractions finer than a microsecond
+       # ades.always_required_fields() and ades.allowed_fields(element, schema=None),
+       #   from adesmaster.xml and the submit and general schemas
        # See doc/python-api.md
 
 17-Dec-2026 - Added `ades.validate_document()`, to validate ADES in memory (issue #103, step 3)

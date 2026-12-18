@@ -96,7 +96,6 @@ doc.tree        # the lxml tree, as psvtoxml would write it for a PSV file
 
 ```python
 record.designation()        # ObjectId(field="permID", value="433"), or None
-record.object_id()          # the designation, or failing one ObjectId("trkSub", "t1")
 record.position_kind()      # "absolute", "offset" or None
 record.position_fields()    # ("ra", "dec"), ("deltaRA", "deltaDec"), ("dist", "pa"), or None
 record.get_float("ra")      # 215.1, or None if absent or empty
@@ -110,17 +109,17 @@ None of these checks that the record is valid ADES; validation does.
 ### Designations and identifiers
 
 - **`designation()`** names the object observed: `permID`, then `provID`,
-  then `artSat`, as `adesmaster.xml`'s MPCID group orders them. A
-  designation names the same object in any file.
-- **`object_id()`** is the designation or, failing one, the record's
-  `trkSub`: the identifier an optical record must give. It is a label,
-  **not a key across files**: a `trkSub` is chosen by the observer and is
-  unique only within its submission, so two submissions can use the same
-  `trkSub` for unrelated tracklets. Group observations from several files
-  by `designation()`, or by `trkSub` together with its submission.
-- Neither checks that the identifier is enough for the record type: a
-  radar record needs a designation, and a `trkSub` alone does not make it
-  valid.
+  then `artSat`, as `adesmaster.xml`'s MPCID group orders them, or `None`.
+  A designation names the same object in any file.
+- An unidentified tracklet has no designation, only a `trkSub`:
+  `record.get("trkSub")`. A `trkSub` is chosen by the observer and is
+  unique only within its submission, so it is **not a key across files**:
+  two submissions can use the same `trkSub` for unrelated tracklets. Group
+  observations from several files by `designation()`, or by `trkSub`
+  together with its submission.
+- `designation()` does not check that the record has what its type
+  requires: a radar record needs a designation, an optical record a
+  designation or a `trkSub`. Validation checks that.
 - The MPC's tracklet identifiers, `trkID` (globally unique) and `trkMPC`,
   are fields like any other: `record.get("trkID")`.
 
@@ -164,7 +163,7 @@ the record's line, for a value it cannot read:
 ### Fields of each record type
 
 ```python
-ades.required_fields("optical")             # ("mode", "stn", "obsTime", "ra", "dec", "astCat")
+ades.always_required_fields("optical")      # ("mode", "stn", "obsTime", "ra", "dec", "astCat")
 ades.allowed_fields("optical")              # every field ADES defines for it, in order
 ades.allowed_fields("optical", "submit")    # those a submission may have
 ades.allowed_fields("observatory")
@@ -174,8 +173,8 @@ Both come from `adesmaster.xml`, so a caller need not keep its own lists.
 They take a record type or any ADES element with fields, and raise
 `ValueError` for anything else.
 
-- **`required_fields()` is what is always required, not all that is
-  required.** It leaves out requirements met by one of several
+- **`always_required_fields()` is what is always required, not all that
+  is required.** It leaves out requirements met by one of several
   alternatives: the identifier, an offset pair, radar's `doppler` or
   `delay` with its uncertainty, and the fields an optional group requires
   once present (`mag` and `band`, an observer's location). An optical
@@ -184,7 +183,9 @@ They take a record type or any ADES element with fields, and raise
   defines; with `"submit"`, those a submission may have, leaving out what
   the MPC fills in (`obsID`, `trkID`, residuals...); with `"general"`,
   those of processed observations. The last two are read from the schemas
-  `validate_document()` uses.
+  `validate_document()` uses, and follow changes to `adesmaster.xml` as
+  they do. An element ADES defines that a schema leaves out gives `()`;
+  today both schemas have every element with fields.
 
 `validate_document()` is the authority on a document.
 
