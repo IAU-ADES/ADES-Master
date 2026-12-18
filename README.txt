@@ -1,3 +1,8 @@
+iau-ades: the reference software for the IAU Astrometry Data Exchange Standard (ADES)
+       # Start with doc/getting-started.md, a short introduction with a worked example
+       # doc/python-api.md is the full guide to the Python API
+       # The change log follows, newest first
+
 18-Dec-2026 - Package hygiene: metadata, version, typing; versioning policy
        # Semantic versioning from 1.0.0: VERSIONING.md says what is public and
        #   which version number each kind of change needs
