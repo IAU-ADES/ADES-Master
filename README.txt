@@ -5,9 +5,11 @@
        #   document; report.issues: every issue, not only the first, each with its
        #   rule, code, severity, message, field, value, record and source
        # PSV errors are reported on PSV lines, not lines of the converted XML
-       # Checks beyond the XSD, chosen with checks=: duplicate-obsID (standard);
-       #   obsTime-future (as_of=) and obsTime-too-early (earliest=) (policy).
-       #   Errors under submit, warnings under general
+       # Checks beyond the XSD, chosen with checks=: duplicate-obsID (standard, run
+       #   by default); obsTime-future (as_of=) and obsTime-too-early (earliest=)
+       #   (policy, run only when named).  Errors under submit, warnings under general
+       # obsTime is compared exactly: leap seconds, 24:00:00, every digit of a fraction
+       # A document of another version than 2022 gets one error, rule "version"
        # Schema errors also carry the element's path and libxml2's error name
        #   (valutility.SchemaError.path and .type)
        # Nothing is printed or written; the command-line tools are unchanged, and
