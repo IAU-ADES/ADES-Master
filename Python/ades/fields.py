@@ -70,12 +70,15 @@ def always_required_fields(element: str) -> Tuple[str, ...]:
       photometry, and those of an observer's location).
 
     element is a record type ("optical", "radar", ...) or any other ADES
-    element with fields, such as "observatory".  Raises ValueError for an
-    element ADES does not define.  ades.validate_document() is the
+    element with fields, such as "observatory" (mpcCode) or "obsContext".
+    Raises ValueError for an element ADES does not define.  Read from the
+    schemas ades.validate_document() uses, which agree on it; that is the
     authority on a document.
     """
     _check(element)
-    return tuple(_tables()[1].get(element, ()))
+    submit = _schema_fields("submit")[1].get(element, ())
+    general = set(_schema_fields("general")[1].get(element, ()))
+    return tuple(name for name in submit if name in general)
 
 
 def allowed_fields(element: str, schema: Optional[str] = None) -> Tuple[str, ...]:
@@ -99,7 +102,7 @@ def allowed_fields(element: str, schema: Optional[str] = None) -> Tuple[str, ...
 
     if schema not in SCHEMAS:
         raise ValueError("schema must be None or one of {}, not {!r}".format(SCHEMAS, schema))
-    return _schema_fields(schema).get(element, ())
+    return _schema_fields(schema)[0].get(element, ())
 
 
 # ----------------------------------------------------------------------
@@ -109,7 +112,9 @@ _XSD = "{http://www.w3.org/2001/XMLSchema}"
 _lock = threading.Lock()
 
 
-def _build_schema_fields(schema: str) -> Dict[str, Tuple[str, ...]]:
+def _build_schema_fields(schema: str) -> Tuple[Dict[str, Tuple[str, ...]],
+                                                Dict[str, Tuple[str, ...]]]:
+    """(the fields each element may have, those it always requires)"""
     from ades import adesutility
 
     root = adesutility.getSchemaTreeViaXSLT(adesutility.schemaxslts[schema],
@@ -117,20 +122,27 @@ def _build_schema_fields(schema: str) -> Dict[str, Tuple[str, ...]]:
     complex_types = {t.get("name"): t for t in root.iterchildren(_XSD + "complexType")}
     groups = {g.get("name"): g for g in root.iterchildren(_XSD + "group")}
 
-    def collect(node, names: List[str]) -> None:
+    def collect(node, names: List[str], required: bool) -> None:
+        """the elements under node; with required, only those always
+        required: not optional, nor under anything optional or a choice"""
         for child in node:
+            if required and child.get("minOccurs") == "0":
+                continue
             if child.tag == _XSD + "element":
                 name = child.get("ref") or child.get("name")
                 if name and name not in names:
                     names.append(name)
             elif child.tag == _XSD + "group" and child.get("ref"):
-                collect(groups[child.get("ref")], names)
-            elif child.tag in (_XSD + "sequence", _XSD + "choice", _XSD + "all",
-                               _XSD + "complexType", _XSD + "complexContent",
-                               _XSD + "extension"):
-                collect(child, names)
+                collect(groups[child.get("ref")], names, required)
+            elif child.tag == _XSD + "choice":
+                if not required:  # no one alternative is always required
+                    collect(child, names, required)
+            elif child.tag in (_XSD + "sequence", _XSD + "all", _XSD + "complexType",
+                               _XSD + "complexContent", _XSD + "extension"):
+                collect(child, names, required)
 
     fields: Dict[str, Tuple[str, ...]] = {}
+    always: Dict[str, Tuple[str, ...]] = {}
     for declaration in root.iter(_XSD + "element"):
         name = declaration.get("name")
         if not name:
@@ -142,17 +154,21 @@ def _build_schema_fields(schema: str) -> Dict[str, Tuple[str, ...]]:
         if body is None:
             continue
         names: List[str] = []
-        collect(body, names)
+        collect(body, names, False)
         if names:
             fields[name] = tuple(names)
-    return fields
+            needed: List[str] = []
+            collect(body, needed, True)
+            always[name] = tuple(needed)
+    return fields, always
 
 
 _schema_tables: Dict[str, tuple] = {}
 
 
-def _schema_fields(schema: str) -> Dict[str, Tuple[str, ...]]:
-    """The fields of each element in schema, built once, and again when
+def _schema_fields(schema: str):
+    """(the fields of each element in schema, those it always requires),
+    built once, and again when
     adesmaster.xml or the schema's XSLT changes, as the schemas are."""
     from ades import adesutility
 
