@@ -13,6 +13,7 @@ See doc/python-api.md.
 from __future__ import annotations
 
 import datetime
+import functools
 import os
 import re
 import types
@@ -22,10 +23,11 @@ from typing import Callable, Dict, Iterable, Iterator, List, Optional, Tuple, Un
 from lxml import etree
 
 from ades import adesutility
-from ades.reader import AdesDocument, Source, _parse_time, read
+from ades._time import format_time as _format_time, key_of, parse_time as _parse_time, time_key
+from ades.reader import AdesDocument, Source, read
 from ades.valutility import check_schema
 
-__all__ = ["validate_document", "Issue", "ValidationReport", "SCHEMAS", "CHECKS"]
+__all__ = ["validate_document", "Issue", "ValidationReport", "SCHEMAS", "CHECKS", "versions"]
 
 #: The schemas validate_document() offers, built from adesmaster.xml.
 SCHEMAS = ("submit", "general")
@@ -34,6 +36,7 @@ SCHEMAS = ("submit", "general")
 #: with their kind: "standard" for a rule of ADES that an XSD cannot
 #: express, "policy" for a rule about what to accept, which a user of the
 #: package may set differently.  The name is the rule of their issues.
+#: By default only the standard checks run; policy checks are asked for.
 CHECKS = types.MappingProxyType({
     "duplicate-obsID": "standard",
     "obsTime-future": "policy",
@@ -50,10 +53,13 @@ TimeArgument = Union[str, datetime.datetime, None]
 class Issue:
     """One problem found by validate_document().
 
-    rule:     "xsd" for an error of the schema, or the name of one of the
-              CHECKS, such as "duplicate-obsID": what callers filter on.
+    rule:     "xsd" for an error of the schema; "version" for a version
+              the schemas do not accept, reported alone; or the name of
+              one of the CHECKS, such as "duplicate-obsID": what callers
+              filter on.
     code:     for "xsd", libxml2's name for the error, such as
-              "SCHEMAV_CVC_PATTERN_VALID"; for a check, its name.
+              "SCHEMAV_CVC_PATTERN_VALID"; "ADES_VERSION" for "version";
+              for a check, its name.
     severity: "error" or "warning".
     message:  what is wrong.  For "xsd", lxml's message, as the
               command-line validators print it.
@@ -142,8 +148,10 @@ def validate_document(
     schema: "submit" for submissions to the MPC, or "general" for
         observations it has processed.  Both are built from adesmaster.xml.
     checks: the names of the CHECKS to run besides the schema; None runs
-        them all, and () none.  Their issues are errors under "submit" and
-        warnings under "general".
+        the "standard" ones, () none, and tuple(CHECKS) all.  The "policy"
+        checks (obsTime-future, obsTime-too-early) run only when named.
+        Their issues are errors under "submit" and warnings under
+        "general".
     as_of: the time obsTime-future compares with, as a datetime or an ADES
         time; None is now.  Give it for results that do not depend on
         when validation runs.
@@ -164,7 +172,7 @@ def validate_document(
         raise ValueError("max_reported_issues must be a positive int or None, not {!r}"
                          .format(max_reported_issues))
     if checks is None:
-        selected = tuple(CHECKS)
+        selected = tuple(name for name, kind in CHECKS.items() if kind == "standard")
     else:
         if isinstance(checks, str):
             raise TypeError("checks must be an iterable of check names, not a str")
@@ -179,10 +187,14 @@ def validate_document(
         document = read(document)
 
     context = _Context(document, schema, as_of, earliest)
-    issues = list(_schema_issues(context))
-    for name in CHECKS:  # in a fixed order, whatever the order asked for
-        if name in selected:
-            issues.extend(_CHECK_FUNCTIONS[name](context))
+    version_issue = _version_issue(context)
+    if version_issue is not None:
+        issues = [version_issue]
+    else:
+        issues = list(_schema_issues(context))
+        for name in CHECKS:  # in a fixed order, whatever the order asked for
+            if name in selected:
+                issues.extend(_CHECK_FUNCTIONS[name](context))
     issues.sort(key=lambda issue: (issue.source.line is None, issue.source.line or 0))
 
     error_count = sum(1 for issue in issues if issue.severity == ERROR)
@@ -217,6 +229,35 @@ class _Context:
         value = element.text if len(element) == 0 and element.text is not None else None
         return Issue(rule, code, severity, message, element.tag, value, source.record,
                      source, path or self.paths.path_of(element))
+
+
+@functools.lru_cache(maxsize=None)
+def versions() -> Tuple[str, ...]:
+    """The ADES versions the schemas accept, from adesmaster.xml's
+    VersionType: ("2022",)."""
+    master = etree.parse(adesutility.adesmaster)
+    return tuple(master.xpath(
+        '//simpletype[@name="VersionType"]/restriction/restrict'
+        '[@name="xsd:enumeration"]/@value'))
+
+
+def _version_issue(context: _Context) -> Optional[Issue]:
+    """One clear issue for a version the schemas do not accept, in place
+    of the XSD's errors: a document of another version checked against
+    the 2022 schema would get more errors, which say nothing useful."""
+    version = context.document.version
+    if version in versions():
+        return None
+    accepted = " or ".join(versions())
+    if version is None:
+        message = "the <ades> element has no version; this package validates ADES {}".format(
+            accepted)
+    else:
+        message = "version {}: this package validates ADES {} only".format(
+            version, accepted)
+    root = context.document.tree.getroot()
+    return Issue("version", "ADES_VERSION", ERROR, message, "ades", version, None,
+                 context.document.source_of(root), "/ades")
 
 
 def _schema_issues(context: _Context) -> Iterator[Issue]:
@@ -348,9 +389,14 @@ def _check_duplicate_obsid(context: _Context) -> Iterator[Issue]:
 
 
 def _obs_times(context: _Context):
+    """(record, obsTime as written, its exact key) for each valid obsTime.
+
+    The keys order every ADES time exactly, leap seconds and fractions
+    finer than a microsecond included; an absent or malformed obsTime is
+    left for the XSD to report."""
     for record in context.document.records():
         text = record.get("obsTime")
-        when = _comparable_time(text) if text is not None else None
+        when = time_key(text) if text is not None else None
         if when is not None:  # absent or malformed: the XSD reports it
             yield record, text, when
 
@@ -358,7 +404,7 @@ def _obs_times(context: _Context):
 def _check_obstime_future(context: _Context) -> Iterator[Issue]:
     """obsTime is not later than as_of."""
     for record, text, when in _obs_times(context):
-        if when > context.as_of:
+        if when > key_of(context.as_of):
             yield context.issue(
                 "obsTime-future", "obsTime-future", context.check_severity,
                 "obsTime {} is later than {}".format(text, _format_time(context.as_of)),
@@ -370,7 +416,7 @@ def _check_obstime_too_early(context: _Context) -> Iterator[Issue]:
     if context.earliest is None:
         return
     for record, text, when in _obs_times(context):
-        if when < context.earliest:
+        if when < key_of(context.earliest):
             yield context.issue(
                 "obsTime-too-early", "obsTime-too-early", context.check_severity,
                 "obsTime {} is earlier than {}".format(text, _format_time(context.earliest)),
@@ -402,31 +448,6 @@ def _time_argument(name: str, value: TimeArgument) -> Optional[datetime.datetime
         return value.astimezone(datetime.timezone.utc)
     raise TypeError("{} must be a datetime, an ADES time or None, not {}".format(
         name, type(value).__name__))
-
-
-def _comparable_time(text: str) -> Optional[datetime.datetime]:
-    """An ADES time as an aware UTC datetime, close enough to compare, or None.
-
-    A leap second compares as the last microsecond of its minute, and a
-    fraction finer than a microsecond is cut; anything else that is not a
-    valid time is None, for the XSD to report.
-    """
-    text = text.strip()
-    match = re.match(r"^(.*:)60(\.\d+)?Z$", text)
-    if match:
-        text = match.group(1) + "59.999999Z"
-    text = re.sub(r"(\.\d{6})\d+Z$", r"\1Z", text)
-    try:
-        return _parse_time(text)
-    except ValueError:
-        return None
-
-
-def _format_time(when: datetime.datetime) -> str:
-    """An ADES time, in UTC, with the fraction it has"""
-    when = when.astimezone(datetime.timezone.utc)
-    fraction = ".{:06d}".format(when.microsecond).rstrip("0") if when.microsecond else ""
-    return when.strftime("%Y-%m-%dT%H:%M:%S") + fraction + "Z"
 
 
 def _now() -> datetime.datetime:

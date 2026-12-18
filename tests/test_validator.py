@@ -5,6 +5,7 @@ import pathlib
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from lxml import etree
 
 import ades
 from ades import adesutility, psvtoxml, validator, valutility
@@ -183,11 +184,34 @@ def test_psv_context_errors_are_on_the_context_lines():
     assert (issue.field, issue.value, issue.source.line) == ("aperture", "big", 12)
 
 
-def test_whole_document_error():
-    text = VALID.replace("# version=2022", "# version=2017")
-    (issue,) = ades.validate_document(text).issues
-    assert (issue.field, issue.path, issue.source.line) == ("ades", "/ades", 1)
-    assert "'2017'" in issue.message
+def test_another_version_is_one_clear_issue():
+    text = VALID.replace("# version=2022", "# version=2017").replace("215.1", "999.1")
+    report = ades.validate_document(text, checks=tuple(ades.validator.CHECKS))
+    (issue,) = report.issues  # not the 2022 schema's errors, nor the bad ra
+    assert (issue.rule, issue.code, issue.severity) == ("version", "ADES_VERSION", "error")
+    assert (issue.field, issue.value, issue.path, issue.source.line) == ("ades", "2017", "/ades", 1)
+    assert issue.message == "version 2017: this package validates ADES 2022 only"
+    assert not report.ok
+    (issue,) = ades.validate_document('<ades><obsBlock/></ades>').issues
+    assert issue.message == "the <ades> element has no version; this package validates ADES 2022"
+    assert issue.value is None
+
+
+def test_versions_are_those_of_the_schemas():
+    for name in ("submit", "general"):
+        xsd = etree.XSLT(etree.parse(adesutility.schemaxslts[name]))(
+            etree.parse(adesutility.adesmaster))
+        accepted = xsd.xpath('//xsd:simpleType[@name="VersionType"]//xsd:enumeration/@value',
+                             namespaces={"xsd": "http://www.w3.org/2001/XMLSchema"})
+        assert tuple(accepted) == ades.validator.versions() == ("2022",)
+
+
+@pytest.mark.parametrize("path", [p for p in readable(XML_INPUTS + PSV_INPUTS)
+                                  if ades.read(p).version != "2022"], ids=lambda p: p.name)
+def test_version_2017_inputs(path):
+    """the test inputs of version 2017 each get the one issue"""
+    (issue,) = ades.validate_document(path).issues
+    assert issue.rule == "version"
 
 
 def test_sorted_by_line_and_truncated():
@@ -206,7 +230,13 @@ def test_sorted_by_line_and_truncated():
 # one code path: the same errors as the command-line validators
 
 
-@pytest.mark.parametrize("path", readable(XML_INPUTS), ids=lambda p: p.name)
+def of_2022(paths):
+    """those of version 2022: for another version, validate_document()
+    reports the version alone"""
+    return [p for p in readable(paths) if ades.read(p).version == "2022"]
+
+
+@pytest.mark.parametrize("path", of_2022(XML_INPUTS), ids=lambda p: p.name)
 @pytest.mark.parametrize("name", ["submit", "general"])
 def test_xml_errors_are_those_of_the_validators(path, name):
     expected = valutility.check_schema(name, schema(name), adesutility.readXML(str(path)))
@@ -216,7 +246,7 @@ def test_xml_errors_are_those_of_the_validators(path, name):
         (e.line, e.message) for e in expected.errors)
 
 
-@pytest.mark.parametrize("path", readable(PSV_INPUTS), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", of_2022(PSV_INPUTS), ids=lambda p: p.name)
 @pytest.mark.parametrize("name", ["submit", "general"])
 def test_psv_errors_are_those_of_psvtoxml_then_the_validators(path, name, tmp_path):
     converted = tmp_path / "out.xml"
@@ -271,6 +301,8 @@ def test_obsid_under_submit_is_an_xsd_error_only():
 
 
 AS_OF = "2025-01-01T00:00:00Z"
+FUTURE = ["obsTime-future"]
+EARLY = ["obsTime-too-early"]
 
 
 @pytest.fixture
@@ -283,7 +315,8 @@ def now(monkeypatch):
 @pytest.mark.parametrize("name, severity", [("submit", "error"), ("general", "warning")])
 def test_obstime_in_the_future(now, name, severity):
     future = ROW.replace("2023-07-06T00:17:43.77Z", "2025-01-01T00:00:00.5Z")
-    report = ades.validate_document(HEAD + FIELDS + ROW + future, name)
+    assert ades.validate_document(HEAD + FIELDS + ROW + future, name).ok  # not by default
+    report = ades.validate_document(HEAD + FIELDS + ROW + future, name, checks=FUTURE)
     (issue,) = report.issues
     assert (issue.rule, issue.severity, issue.source.line) == ("obsTime-future", severity, 16)
     assert issue.message == ("obsTime 2025-01-01T00:00:00.5Z is later than "
@@ -293,12 +326,13 @@ def test_obstime_in_the_future(now, name, severity):
 
 def test_as_of_makes_validation_reproducible():
     text = HEAD + FIELDS + ROW
-    assert ades.validate_document(text, as_of="2023-07-06T00:17:43.77Z").ok
-    (issue,) = ades.validate_document(text, as_of="2023-07-06T00:17:43.76Z").issues
+    assert ades.validate_document(text, as_of="2023-07-06T00:17:43.77Z", checks=FUTURE).ok
+    (issue,) = ades.validate_document(text, as_of="2023-07-06T00:17:43.76Z",
+                                      checks=FUTURE).issues
     assert issue.rule == "obsTime-future"
     plus_two = datetime.timezone(datetime.timedelta(hours=2))
     as_of = datetime.datetime(2023, 7, 6, 2, 17, 43, 760000, plus_two)
-    (issue,) = ades.validate_document(text, as_of=as_of).issues
+    (issue,) = ades.validate_document(text, as_of=as_of, checks=FUTURE).issues
     assert issue.message.endswith("is later than 2023-07-06T00:17:43.76Z")
 
 
@@ -310,16 +344,18 @@ def test_as_of_makes_validation_reproducible():
                       tzinfo=datetime.timezone(datetime.timedelta(hours=-5))),
 ], ids=["str", "naive", "utc", "minus-5h"])
 def test_obstime_too_early(now, earliest):
-    (issue,) = ades.validate_document(VALID, earliest=earliest).issues[:1]
+    assert ades.validate_document(VALID, earliest=earliest).ok  # not by default
+    (issue,) = ades.validate_document(VALID, earliest=earliest, checks=EARLY).issues[:1]
     assert issue.rule == "obsTime-too-early"
     assert issue.message == (
         "obsTime 2023-07-06T00:17:43.77Z is earlier than 2023-07-06T00:17:43.78Z")
-    assert ades.validate_document(VALID, earliest="2023-07-06T00:17:43.77Z").ok
+    assert ades.validate_document(VALID, earliest="2023-07-06T00:17:43.77Z", checks=EARLY).ok
 
 
 def test_obstime_malformed_is_left_to_the_xsd(now):
     bad = ROW.replace("2023-07-06T00:17:43.77Z", "2023-02-30T00:00:00Z")
-    report = ades.validate_document(HEAD + FIELDS + bad, earliest="2000-01-01T00:00:00Z")
+    report = ades.validate_document(HEAD + FIELDS + bad, earliest="2000-01-01T00:00:00Z",
+                                    checks=tuple(validator.CHECKS))
     assert {i.rule for i in report.issues} == {"xsd"}
 
 
@@ -354,7 +390,9 @@ def test_choosing_checks():
     def rules(**kwargs):
         report = ades.validate_document(text, "general", **kwargs)
         return [i.rule for i in report.issues], report.checks
-    assert rules() == (["duplicate-obsID", "obsTime-future"], tuple(validator.CHECKS))
+    assert rules() == (["duplicate-obsID"], ("duplicate-obsID",))  # standard only
+    assert rules(checks=tuple(validator.CHECKS)) == (
+        ["duplicate-obsID", "obsTime-future"], tuple(validator.CHECKS))
     assert rules(checks=()) == ([], ())
     assert rules(checks=["obsTime-future"]) == (["obsTime-future"], ("obsTime-future",))
     standard = [name for name, kind in validator.CHECKS.items() if kind == "standard"]
@@ -427,10 +465,56 @@ def test_many_issues_are_linear(kind):
         text = HEAD + FIELDS + ROW.replace("-10.2", "-91.0") * n
     doc = ades.read(text)
     start = time.perf_counter()
-    report = ades.validate_document(doc, "general")
+    report = ades.validate_document(doc, "general", checks=tuple(validator.CHECKS))
     elapsed = time.perf_counter() - start
     assert report.error_count + report.warning_count >= n - 1
     assert elapsed < 20
+
+
+# ----------------------------------------------------------------------
+# times are compared exactly: leap seconds, 24:00:00 and every digit
+
+
+def test_time_keys_order_every_ades_time_exactly():
+    from ades._time import key_of, time_key
+
+    times = [
+        "2016-12-31T23:59:59Z",
+        "2016-12-31T23:59:59.999999Z",
+        "2016-12-31T23:59:59.9999991Z",
+        "2016-12-31T23:59:60Z",
+        "2016-12-31T23:59:60.5Z",
+        "2016-12-31T23:59:60.9Z",
+        "2016-12-31T24:00:00Z",
+        "2017-01-01T00:00:00.0000001Z",
+    ]
+    keys = [time_key(t) for t in times]
+    assert keys == sorted(keys) and len(set(keys)) == len(keys)
+    assert time_key("2016-12-31T24:00:00Z") == time_key("2017-01-01T00:00:00Z")
+    utc = datetime.timezone.utc
+    assert key_of(datetime.datetime(2016, 12, 31, 23, 59, 59, 999999, utc)) == keys[1]
+    assert time_key("2016-12-31T24:00:01Z") is None
+
+
+@pytest.mark.parametrize("obs_time, as_of, future", [
+    ("2016-12-31T23:59:60.5Z", "2016-12-31T23:59:59.999999Z", True),
+    ("2016-12-31T23:59:60.5Z", "2017-01-01T00:00:00Z", False),
+    ("2016-12-31T23:59:59.9999991Z", "2016-12-31T23:59:59.999999Z", True),
+    ("2016-12-31T23:59:59.9999990Z", "2016-12-31T23:59:59.999999Z", False),
+    ("2016-12-31T24:00:00Z", "2016-12-31T23:59:59.999999Z", True),
+    ("2016-12-31T24:00:00Z", "2017-01-01T00:00:00Z", False),
+])
+def test_obstime_checks_compare_exactly(obs_time, as_of, future):
+    """leap seconds, midnight at 24:00:00 and fractions finer than a
+    microsecond are compared, not skipped or rounded"""
+    from ades._time import time_key
+
+    text = HEAD + FIELDS + ROW.replace("2023-07-06T00:17:43.77Z", obs_time)
+    def rules(**kwargs):  # a 7-digit fraction is also an XSD error, but for a leap second
+        return {i.rule for i in ades.validate_document(text, "general", **kwargs).issues}
+    assert ("obsTime-future" in rules(as_of=as_of, checks=FUTURE)) == future
+    assert ("obsTime-too-early" in rules(earliest=as_of, checks=EARLY)) == (
+        time_key(obs_time) < time_key(as_of))
 
 
 # ----------------------------------------------------------------------

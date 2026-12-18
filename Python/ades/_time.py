@@ -1,0 +1,100 @@
+"""ADES times: yyyy-mm-ddThh:mm:ss(.s+)Z, in UTC.
+
+parse_time() converts one to a datetime, refusing what a datetime cannot
+hold exactly.  time_key() and key_of() give keys that order any ADES time
+and any datetime together exactly, for comparisons: leap seconds, which a
+datetime cannot represent, and fractions finer than a microsecond
+included.
+
+What adesmaster.xml's TimeType accepts: an ordinary time with at most six
+digits of fraction; 24:00:00 with a zero fraction, meaning midnight at the
+end of the day; and a leap second, 23:59:60, with any fraction.  Whether a
+time is valid is for the XSD; these functions only read it.
+"""
+
+from __future__ import annotations
+
+import datetime
+import decimal
+import re
+from typing import Optional, Tuple
+
+__all__ = ["parse_time", "time_key", "key_of", "format_time"]
+
+# ASCII digits only: \d would also match other scripts' digits
+_TIME = re.compile(
+    r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?Z$")
+
+TimeKey = Tuple[datetime.datetime, decimal.Decimal]
+
+_UTC = datetime.timezone.utc
+_DAY = datetime.timedelta(days=1)
+
+
+def _fields(text: str):
+    """(minute as an aware datetime, seconds as a Decimal), or ValueError"""
+    match = _TIME.match(text)
+    if not match:
+        raise ValueError("not an ADES time, yyyy-mm-ddThh:mm:ss(.s+)Z")
+    year, month, day, hour, minute, second, fraction = match.groups()
+    seconds = decimal.Decimal(second + "." + (fraction or "0"))
+    end_of_day = hour == "24"
+    if end_of_day and (minute != "00" or seconds != 0):
+        raise ValueError("24 is an hour only in 24:00:00, the end of the day")
+    try:
+        when = datetime.datetime(int(year), int(month), int(day),
+                                 0 if end_of_day else int(hour), int(minute), tzinfo=_UTC)
+    except ValueError as e:  # 30 February, hour 25
+        raise ValueError("not a date: " + str(e)) from None
+    if end_of_day:
+        when += _DAY
+    if seconds >= 61:
+        raise ValueError("not a time: second {}".format(second))
+    return when, seconds
+
+
+def parse_time(text: str) -> datetime.datetime:
+    """An ADES time as an aware UTC datetime.
+
+    24:00:00 is midnight at the end of the day.  Raises ValueError, saying
+    why, for anything that is not an ADES time, and for one a datetime
+    cannot hold exactly: a leap second (23:59:60), or a fraction finer than
+    a microsecond.
+    """
+    minute, seconds = _fields(text)
+    if seconds >= 60:
+        raise ValueError("a leap second, which datetime cannot represent")
+    microseconds = seconds * 1000000
+    if microseconds != microseconds.to_integral_value():
+        raise ValueError("finer than a microsecond, which datetime cannot hold")
+    return minute + datetime.timedelta(microseconds=int(microseconds))
+
+
+def time_key(text: str) -> Optional[TimeKey]:
+    """A key ordering ADES times exactly, or None if text is not one.
+
+    A leap second sorts after the last instant of its minute and before
+    the next minute, and every digit of a fraction counts.
+    """
+    try:
+        return _fields(text.strip())
+    except ValueError:
+        return None
+
+
+def key_of(when: datetime.datetime) -> TimeKey:
+    """The key of a datetime, comparable with time_key()'s (naive is UTC)"""
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=_UTC)
+    when = when.astimezone(_UTC)
+    seconds = decimal.Decimal(when.second) + decimal.Decimal(when.microsecond) / 1000000
+    return when.replace(second=0, microsecond=0), seconds
+
+
+def format_time(when: datetime.datetime) -> str:
+    """A datetime as an ADES time, in UTC, with the fraction it has"""
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=_UTC)
+    when = when.astimezone(_UTC)
+    fraction = ".{:06d}".format(when.microsecond).rstrip("0") if when.microsecond else ""
+    return when.strftime("%Y-%m-%dT%H:%M:%S") + fraction + "Z"
