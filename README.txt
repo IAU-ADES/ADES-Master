@@ -1,3 +1,23 @@
+17-Dec-2026 - Added `ades.validate_document()`, to validate ADES in memory (issue #103, step 3)
+       # report = ades.validate_document(doc, "submit"), or with "general".  doc
+       #   comes from ades.read(), or is anything that ades.read() takes
+       # It checks the XSD only, so it gives the same answer as valsubmit.py and
+       #   valgeneral.py about whether a document is valid
+       # report.ok and report.error_count describe the whole document.
+       #   report.issues has every error, not only the first.  Each issue has its
+       #   rule, code, message, field, value, record and source
+       # PSV errors give PSV line numbers, not line numbers of the converted XML
+       # ades.checks.future_obstimes(doc, as_of=, margin=) finds records whose
+       #   obsTime is in the future.  This is not a rule of ADES, so it is not part
+       #   of validation.  It is for applications such as the MPC's ingest.  It
+       #   compares times exactly: leap seconds, 24:00:00, every digit of a fraction
+       # A document of a version other than 2022 gets one error, with rule "version"
+       # Schema errors also give the element's path and libxml2's name for the error
+       #   (valutility.SchemaError.path and .type)
+       # Nothing is printed or written.  The command-line tools are unchanged, and
+       #   ades.validate is still the module of validate.py
+       # See doc/python-api.md
+
 17-Dec-2026 - Added `ades.read()`, to read ADES XML or PSV in memory (issue #103, step 2)
        # doc = ades.read(source) takes the document as str or bytes, a pathlib.Path,
        #   or a binary file object
