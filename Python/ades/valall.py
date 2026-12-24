@@ -19,7 +19,11 @@ import sys
 import argparse
 
 from ades import adesutility
-from ades.valutility import validate_xslts, validate_xml_declaration
+from ades.valutility import run_validator
+# This module does not use these names.  We keep them so that code outside
+# the package can still import them from here, as before run_validator
+# (tests/test_legacy_names.py)
+from ades.valutility import validate_xslts, validate_xml_declaration  # noqa: F401
 from ades import convertutility
 
 #
@@ -34,7 +38,18 @@ from ades import convertutility
 # adesmaster.xml is the master xml file describing the format
 #
 
-def valall(xmlfile, all_errors=False):
+def valall(xmlfile, all_errors=False, report=True):
+  """ valall(xmlfile, all_errors=False, report=True)
+
+      Validates xmlfile against every schema in adesutility.schemaxslts
+      and returns a valutility.ValidationResult (result.ok,
+      result.schemas, result.errors).
+
+      With report=True (the default), it also prints the result and
+      writes it to valall.file in the current directory.  It reports
+      only the first error, or every error if all_errors is True.
+      With report=False, it only returns the result.
+  """
   #
   # Six xsd schemas are built, in pairs designed to be favored
   # for machine reading and human reading.  Both items in a pair
@@ -45,17 +60,9 @@ def valall(xmlfile, all_errors=False):
   #    generalxsd.xslt      generalhumanxsd.xslt   -- both
   #
   #
-  schemaxslts = adesutility.schemaxslts
-  #
-  # read in file to be validataed
-  #
-  candidate = adesutility.readXML(xmlfile)
-  #
-  # validate against all schemaxslt files
-  # 
-  with open("valall.file", "w") as out:
-    validate_xml_declaration(xmlfile, out)
-    validate_xslts(adesutility.schemaxslts, candidate, out, all_errors)
+  schemas = {name: adesutility.getSchemaViaXSLT(xslt)
+             for name, xslt in adesutility.schemaxslts.items()}
+  return run_validator(xmlfile, schemas, "valall.file" if report else None, all_errors)
 
 def main():
   # construct argument parser for a validation tool (input only)

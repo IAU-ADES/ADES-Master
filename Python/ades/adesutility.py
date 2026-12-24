@@ -61,6 +61,8 @@ from ades.xmlutility import ElementStack
 
 
 from collections import OrderedDict  # to do list duplicate removal
+import threading
+from lxml import etree
 
 import io # io.open works in python 2 and 3 the same way
 import os
@@ -129,8 +131,7 @@ def makeADESElement(tag, elements):
 
        Each element in elements must have a unique tag.
    """
-   global allowedElementDict
-   global requiredElementDict
+   (allowedElementDict, requiredElementDict, psvFormatDict) = getAdesTables()
    #
    # make a dictionary indexed by element tags in elements 
    #
@@ -168,8 +169,10 @@ def makeADESElement(tag, elements):
 #-------------------------------------------------------------------
 # ADES table utilities
 #
-#   readAdesTables() is called as part of import.  
-#   getAdesTables() returns the generated tables
+#   getAdesTables() returns the tables.  The first call reads them
+#   from adesmaster.xml with readAdesTables().
+#   The module attributes allowedElementDict, requiredElementDict
+#   and psvFormatDict load in the same way, on first use.
 #
 #-------------------------------------------------------------------
 
@@ -183,7 +186,8 @@ def readAdesTables():
                           for extracting this information
 
        Return Value:
-          a tuple (allowedElementDict, requiredElementDict, psvFormatDict)
+          a tuple (allowedElementDict, requiredElementDict, psvFormatDict),
+          also stored in the module attributes of the same names
 
           allowedElementDict: a dictionary whose keys are all the
                  elements in adesmaster and whose values
@@ -330,16 +334,146 @@ def readAdesTables():
    #for item in requiredElementDict:
    #  print ( item, ': ', requiredElementDict[item])
 
+   return (allowedElementDict, requiredElementDict, psvFormatDict)
+
+
+_tablesLock = threading.Lock()
+_tables = None
 
 def getAdesTables():
    """ getAdesTables()
-       returns the tables initialized by readAdesTables on import
+       returns (allowedElementDict, requiredElementDict, psvFormatDict).
+       The first call reads them from adesmaster.xml.
    """
-   global allowedElementDict
-   global requiredElementDict
-   global psvFormatDict
+   global _tables
+   if _tables is None:
+      with _tablesLock:
+         if _tables is None:
+            _tables = readAdesTables()
+   return _tables
 
-   return (allowedElementDict, requiredElementDict, psvFormatDict)
+
+def __getattr__(name):
+   """ loads the ADES tables the first time code uses one of them as a
+       module attribute, for example adesutility.allowedElementDict
+   """
+   tables = ('allowedElementDict', 'requiredElementDict', 'psvFormatDict')
+   if name in tables:
+      return getAdesTables()[tables.index(name)]
+   raise AttributeError("module " + repr(__name__) + " has no attribute " + repr(name))
+
+
+#-------------------------------------------------------------------
+# Schema cache
+#
+#   Building a schema is slow, especially from adesmaster.xml through
+#   an XSLT.  So the code builds each schema once and uses it again.
+#   Two rules keep the cache correct:
+#
+#   - Each thread has its own cache.  lxml stores the errors of the
+#     last validation on the schema object (error_log, and the
+#     exception that assertValid raises).  If threads shared a schema,
+#     they would mix the errors of their validations.
+#   - The cache key is the full (resolved) path of each file, and each
+#     entry stores the modification time and size of its files.  So a
+#     relative path names the same file from any current directory,
+#     and the code reads a file again after it changes.
+#-------------------------------------------------------------------
+
+_schemaCache = threading.local()
+
+
+def _fileStamp(path):
+   """ (resolved path, modification time, size) of path """
+   real = os.path.realpath(path)
+   st = os.stat(real)
+   return (real, st.st_mtime_ns, st.st_size)
+
+
+_XSD_NS = "http://www.w3.org/2001/XMLSchema"
+_XSL_NS = "http://www.w3.org/1999/XSL/Transform"
+# the elements that include another file in a schema or a stylesheet
+_INCLUDES = {"{%s}%s" % (_XSD_NS, name): "schemaLocation"
+             for name in ("include", "import", "redefine", "override")}
+_INCLUDES.update({"{%s}%s" % (_XSL_NS, name): "href" for name in ("include", "import")})
+
+
+def _includedFiles(paths):
+   """ returns paths and every local file that they include or import,
+       at any depth (xs:include, xs:import, xs:redefine, xs:override,
+       xsl:include, xsl:import).  A location is relative to the
+       directory of the file that names it.
+   """
+   files = []
+   pending = [os.path.realpath(path) for path in paths]
+   while pending:
+      path = pending.pop(0)
+      if path in files:
+         continue
+      files.append(path)
+      try:
+         tree = etree.parse(path)
+      except (OSError, etree.XMLSyntaxError):
+         continue  # building the schema will report it
+      for element in tree.iter(*_INCLUDES):
+         location = element.get(_INCLUDES[element.tag])
+         if not location or "://" in location:
+            continue  # none, or not a local file
+         pending.append(os.path.realpath(os.path.join(os.path.dirname(path), location)))
+   return files
+
+
+def _fileStamps(files):
+   """ the stamp of each file, or None if the file no longer exists """
+   stamps = []
+   for path in files:
+      try:
+         stamps.append(_fileStamp(path))
+      except OSError:
+         stamps.append(None)
+   return tuple(stamps)
+
+
+def _cachedSchema(kind, paths, build):
+   """ returns the schema that build() makes from paths.  Each thread
+       builds it once, and builds it again when one of the files changes,
+       or a file that they include or import changes
+   """
+   cache = getattr(_schemaCache, "schemas", None)
+   if cache is None:
+      cache = _schemaCache.schemas = {}
+   key = (kind,) + tuple(_fileStamp(path)[0] for path in paths)
+   entry = cache.get(key)
+   if entry is None or _fileStamps(entry[0]) != entry[1]:
+      files = _includedFiles(paths)
+      stamps = _fileStamps(files)
+      entry = cache[key] = (files, stamps, build())
+   return entry[2]
+
+
+def getSchemaViaXSLT(schemaxslt, master=adesmaster):
+   """ getSchemaViaXSLT(schemaxslt, master=adesmaster)
+
+       Returns the XSD schema that the XSLT file schemaxslt builds from
+       the ADES master file master.  Each thread builds it once and
+       uses it again until one of the two files changes.
+
+       Use the schema only in the thread that got it, because lxml
+       stores the errors of the last validation on the schema object.
+   """
+   return _cachedSchema(
+      "xslt", (schemaxslt, master),
+      lambda: XMLtoSchemaViaXSLT(readXML(master), readXML(schemaxslt)))
+
+
+def getSchema(schemafile):
+   """ getSchema(schemafile)
+
+       Returns the XSD schema read from schemafile.  Each thread builds
+       it once and uses it again until the file changes, or a file that
+       it includes or imports changes.  See getSchemaViaXSLT about threads.
+   """
+   return _cachedSchema("xsd", (schemafile,), lambda: XMLtoSchema(readXML(schemafile)))
 
 #
 # PSV formatting routine
@@ -442,8 +576,4 @@ def applyPaddingAndJustification(s, l, jtype, dpos=0):
 
    else:
       raise RuntimeError ("Illegal justification string " + jtype)
-
-#
-# initialize by reading tables
-#
-readAdesTables();  
+  
