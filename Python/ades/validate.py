@@ -10,14 +10,6 @@
 #
 # This program uses xmlutility but shows how to 
 # do the same task making direct lxml calls.
-#
-# __future__ imports for Python 3 compliance in Python 2
-# 
-from __future__ import absolute_import, division, print_function
-from __future__ import unicode_literals
-#
-# end of __future__ imports
-#
 
 #import lxml.etree
 import traceback
