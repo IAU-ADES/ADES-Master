@@ -25,6 +25,7 @@ from ades._time import parse_time
 from ades._xmltext import has_fields, own_text
 from ades.errors import AdesError
 from ades.fields import DESIGNATION_FIELDS, POSITION_FIELDS
+from ades.psvwriter import PSVWriter
 
 __all__ = ["read", "AdesDocument", "Record", "ObsContext", "Source", "ObjectId", "RECORD_TYPES"]
 
@@ -226,12 +227,26 @@ class Record:
         return "<Record {} at {}>".format(self.type, self.source)
 
 
+def _written(writer, write, element, format: str, line_of) -> List[str]:
+    """The lines that write(element, emit) emits.  An error becomes an
+    AdesError with the line of the element that caused it."""
+    lines: List[str] = []
+    try:
+        write(element, lines.append)
+    except RuntimeError as e:
+        raise AdesError("cannot write {}: {}".format(format, e),
+                        line=line_of(writer.element)) from e
+    return lines
+
+
 class AdesDocument:
-    """An ADES document read into memory.  Do not change its tree.
+    """An ADES document read into memory.
 
     tree: the lxml ElementTree.  For PSV, the one psvtoxml writes.
     format: "xml" or "psv".
     version: the version that the file declares.
+
+    To change a document, change its tree with lxml, then call updated().
     """
 
     def __init__(self, tree, format: str, sources: Optional[dict] = None):
@@ -299,6 +314,34 @@ class AdesDocument:
         if element is None:
             return None
         return ObsContext(element, Source(self.format, self._lines(element)[0]))
+
+    def updated(self) -> AdesDocument:
+        """A new document for the tree as it is now, after changes to it.
+
+        Its version and record numbers match the changed tree.  An element
+        added to the tree has the line of the nearest element above it that
+        was read.
+        """
+        return AdesDocument(self.tree, self.format, self._sources)
+
+    def to_xml(self) -> str:
+        """The document as ADES XML text, as psvtoxml writes it.  Encode it as UTF-8."""
+        return etree.tostring(self.tree, pretty_print=True, xml_declaration=True,
+                              encoding="UTF-8").decode("utf-8")
+
+    def to_psv(self) -> str:
+        """The document as ADES PSV text, in the layout of xmltopsv.
+
+        It leaves out XML comments.  It raises AdesError, with the line,
+        for anything else that PSV cannot hold: see PSVWriter.
+        """
+        writer = PSVWriter(strict=True)
+        return self._text(writer, "PSV")
+
+    def _text(self, writer, format: str) -> str:
+        lines = _written(writer, writer.write, self.tree.getroot(), format,
+                         lambda element: self._lines(element)[0])
+        return "".join(line + "\n" for line in lines)
 
     def __repr__(self) -> str:
         return "<AdesDocument {} version={!r}>".format(self.format, self.version)

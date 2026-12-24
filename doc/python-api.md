@@ -228,10 +228,45 @@ def check_submission(data: bytes) -> dict:
     }
 ```
 
-## Read-only
+## Writing
 
-Do not change `doc.tree`: records and sources describe the file as it was
-read. A later version will add a way to write documents.
+```python
+doc.to_xml()     # the XML text psvtoxml writes for this file
+doc.to_psv()     # the PSV text, in the layout xmltopsv writes
+```
+
+Both return a `str`. **They never drop data without telling you**: if a
+format cannot hold something, they raise `AdesError`, with its line.
+
+- **`to_xml()`** keeps every element, value, attribute and comment. Encode
+  the text as UTF-8 to write a file.
+- **`to_psv()`** keeps every record, its context and every value that is
+  not empty. It leaves out comments. It refuses:
+  - a stand-alone residual, an unknown record type, or two record types in
+    one `obsData`;
+  - a field named twice in a record, a field that holds other elements, an
+    attribute, or an `obsBlock` with no records;
+  - a `|` in a field, or a line break in any value;
+  - an `<ades>` element with no version;
+  - a value that its column cannot hold, such as text in a number field.
+
+### Changing a document
+
+Change the tree with lxml, then call `doc.updated()`:
+
+```python
+for record in doc.records():
+    if record.get("stn") == "F51":
+        record.element.find("astCat").text = "Gaia3"
+doc = doc.updated()    # record numbers and values now match the changed tree
+report = ades.validate_document(doc)
+psv = doc.to_psv()
+```
+
+- **A `Record` does not follow changes** to its element. Get the records again.
+- **Nothing checks a change when you make it.** For valid XML, the fields
+  must be in the order that ADES gives them.
+- An element that you add has the line of the nearest element above it.
 
 ## Where the API and the command-line tools differ
 
@@ -247,9 +282,17 @@ The command-line tools keep their behaviour, because scripts depend on it.
 | A document of version 2017 | one error: the version | every error of the 2022 schema |
 | XML without an XML declaration | not reported | a notice; the result does not change |
 
+| Input | `doc.to_psv()` | `xmltopsv` |
+|---|---|---|
+| A comment inside a value | written whole | cut at the comment |
+| A field named twice, `localUse` content, an attribute, or a `\|` or line break in a value | refused | data is lost or the line is wrong |
+| A text field with several ".", such as a `ref` of `Ann. Dearborn Obs. 4, 11, 9` | written | refused |
+| XML comments between elements | left out | fails |
+
 ## Threads and large files
 
 Separate calls can run at the same time in different threads. Use each
 document in only one thread at a time.
 
 Reading a PSV file takes about 1 second per 100,000 observations.
+Writing them takes about 2 seconds as PSV and 0.1 seconds as XML.
