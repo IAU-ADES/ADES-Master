@@ -91,3 +91,44 @@ def test_xmltopsv_keeps_its_tables():
     assert xmltopsv.allowedAdesSet == set(allowed["ades"])
     assert xmltopsv.setFromElementDictList("ades") == set(allowed["ades"])
     assert xmltopsv.applyPaddingAndJustification is adesutility.applyPaddingAndJustification
+
+
+def test_xmltompc80col_functions_print_what_xmltompc80col_writes(tmp_path):
+    import io
+    from ades import adesutility, xmltompc80col
+    allowed = adesutility.getAdesTables()[0]
+    sets = [xmltompc80col.setFromElementDictList(name, allowed)
+            for name in ("obsData", "ades", "obsBlock")]
+    for name in ("obs.xml", "obs_v2022.xml", "band_conversions.xml"):
+        out = tmp_path / (name + ".obs")
+        xmltompc80col.xmltompc80col(str(INPUT / name), mpcfile=str(out))
+        xmltompc80col.encodedout = io.StringIO()
+        try:
+            xmltompc80col.processAdesElement(
+                adesutility.readXML(str(INPUT / name)).getroot(), *sets)
+            assert xmltompc80col.encodedout.getvalue() == out.read_text(encoding="utf-8"), name
+        finally:
+            del xmltompc80col.encodedout
+
+
+def test_xmltompc80col_functions_read_the_module_settings():
+    import io
+    from ades import adesutility, xmltompc80col
+    allowed = adesutility.getAdesTables()[0]
+    sets = [set(allowed[name]) for name in ("obsData", "ades", "obsBlock")]
+    root = adesutility.readXML(str(INPUT / "obs.xml")).getroot()
+    xmltompc80col.encodedout = io.StringIO()
+    xmltompc80col.noHeader = True
+    try:
+        xmltompc80col.processAdesElement(root, *sets)
+        lines = xmltompc80col.encodedout.getvalue().splitlines()
+        assert lines and not any(line[:4] in ("COD ", "OBS ", "TEL ") for line in lines)
+    finally:
+        xmltompc80col.noHeader = False
+        del xmltompc80col.encodedout
+
+
+def test_xmltompc80col_keeps_its_imports():
+    from ades import packUtil, sexVals, xmltompc80col
+    assert xmltompc80col.packUtil is packUtil
+    assert xmltompc80col.sexVals is sexVals

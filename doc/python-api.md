@@ -2,9 +2,9 @@
 
 `iau-ades` reads ADES XML and PSV into memory with `ades.read()`,
 validates it with `ades.validate_document()`, and writes it as text with
-`doc.to_xml()` and `doc.to_psv()`. The command-line converters and
-validators use the same code. So every tool that reads, validates or
-writes ADES this way does it in the same way.
+`doc.to_xml()`, `doc.to_psv()` and `doc.to_obs80()`. The command-line
+converters and validators use the same code. So every tool that reads,
+validates or writes ADES this way does it in the same way.
 
 > **Reading is not validating.** `ades.read()` succeeds for any document it
 > can read without losing part of it. That does not mean that the document
@@ -432,6 +432,67 @@ without blanks before or after them, which is how `read()` compares them.
 Writing 100,000 observations takes about 1 second as PSV and 0.1 seconds
 as XML.
 
+### MPC 80-column format (obs80)
+
+```python
+doc.to_obs80()                    # the text xmltompc80col writes
+doc.to_obs80(header=False)        # without COD, CON, OBS... (--noHeader)
+doc.to_obs80(low_precision=True)  # xmltompc80col --lowPrec
+record.obs80_lines()              # the lines of one record, a list
+```
+
+obs80 holds only part of ADES. The lines leave out every field that has
+no obs80 column, so this writer loses data on purpose. It is the only
+writer that does. For every file that `xmltompc80col` can convert,
+`to_obs80()` writes the same text. `record.obs80_lines()` gives one line,
+or two. A radar record always has two. An optical record has a second
+line for the position of a roving observer (`sys` `WGS84`) or a
+satellite (`ICRF_AU`, `ICRF_KM`).
+
+Both raise `AdesError`, with the line of the record, for:
+
+- a record type obs80 has no format for: `offset`, and the stand-alone
+  residuals (`xmltompc80col` reports these on standard output and leaves
+  them out);
+- a record missing a field obs80 needs, such as `astCat`;
+- a value obs80 cannot hold or has no code for, such as a designation it
+  cannot pack (a `trkSub` of 9 characters) or an unknown `mode`.
+
+For an 8-character `trkSub`, `packUtil` prints a warning to standard
+error and drops the first character, as `xmltompc80col` does.
+
+**From fields in a dict.** A program may have the fields of an
+observation but no ADES document, for example from a database. It can
+make the lines with `ades.obs80writer`:
+
+```python
+from ades import obs80writer
+
+fields = {"permID": "433", "mode": "CCD", "stn": "568",
+          "obsTime": "2024-01-02T03:04:05.6Z", "ra": "123.456789",
+          "dec": "-12.345678", "astCat": "Gaia2", "mag": "15.2", "band": "G"}
+obs80writer.opticalLines(fields)  # also for occultation records
+obs80writer.radarLines(fields)
+obs80writer.opticalLines(fields, obs80writer.LOW_PREC_TIME,
+                         obs80writer.LOW_PREC_RA, obs80writer.LOW_PREC_DEC)
+```
+
+They return a list of lines. They raise `RuntimeError` for a value that
+obs80 cannot hold, and `KeyError` for a missing field that obs80 needs.
+`xmltompc80col.printOpticalLine()` and `printRadarLine()` still print the
+same lines to `xmltompc80col.encodedout`.
+
+`xmltompc80col` wrote two kinds of line wrongly. Both are now fixed,
+also in the command:
+
+- **Radar `ref`**: it was written as given (`MPC 12345`), so the
+  receiver moved out of its columns. It is now packed (`12345`), as in
+  optical lines.
+- **Roving observer altitude** (`pos3`, `sys` `WGS84`): it was written
+  as given, so `2100.5` took more than its 5 columns. It is now rounded
+  to whole metres (`2101`). An altitude that does not fit in 5 columns
+  raises an error.
+
 ### Changing a document
 
 To change a document, change its tree with lxml, through
@@ -484,12 +545,19 @@ In a few places, the API is stricter or accepts more:
 | A text field with several ".", such as a `ref` of `Ann. Dearborn Obs. 4, 11, 9` | written | refused |
 | XML comments between elements | left out | fails |
 
+| Input | `doc.to_obs80()` | `xmltompc80col` |
+|---|---|---|
+| An `offset` or stand-alone residual record | refused | reported on standard output, left out |
+| A record missing a field obs80 needs | `AdesError` naming the field and the record's line | `KeyError` |
+| A comment inside a value | written whole | cut at the comment |
+| An `obsBlock` with no records, after one with records | the earlier records written once | written again |
+
 ## Threads and large files
 
 Separate calls of `ades.read()`, `ades.validate_document()`,
-`to_xml()` and `to_psv()` may run in parallel threads. Each thread
-validates with its own copy of the schemas, and each write keeps its state
-in its own call. Only one thread at a time should use a document.
+`to_xml()`, `to_psv()` and `to_obs80()` may run in parallel threads. Each
+thread validates with its own copy of the schemas, and each write keeps its
+state in its own call. Only one thread at a time should use a document.
 
 Reading a PSV file takes about 5 seconds per 100,000 observations. It keeps
 in memory the XML tree, plus one source entry for each observation and
