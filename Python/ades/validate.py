@@ -27,7 +27,11 @@ import sys
 import argparse
 
 from ades import adesutility
-from ades.valutility import validate_schema, validate_xml_declaration
+from ades.valutility import run_validator
+# This module does not use these names.  We keep them so that code outside
+# the package can still import them from here, as before run_validator
+# (tests/test_legacy_names.py)
+from ades.valutility import validate_schema, validate_xml_declaration  # noqa: F401
 from ades import convertutility
 
 #
@@ -36,21 +40,20 @@ from ades import convertutility
 #schemaxml = lxml.etree.parse(sys.argv[1])
 #schema  = lxml.etree.XMLSchema(schemaxml)
 
-def validate(schemafile, xmlfile, all_errors=False):
-    results = {}
+def validate(schemafile, xmlfile, all_errors=False, report=True):
+    """ validate(schemafile, xmlfile, all_errors=False, report=True)
 
-    #
-    # Read in the xml file
-    #
-    #candidate = lxml.etree.parse(sys.argv[2])
-    candidate = readXML(xmlfile)
-    
-    schemaxml = readXML(schemafile)
-    schema  = XMLtoSchema(schemaxml)
+        Validates xmlfile against the XSD file schemafile and returns a
+        valutility.ValidationResult (result.ok, result.errors).  In the
+        result, the name of the schema is schemafile.
 
-    with open("validate.file", "w") as out:
-        validate_xml_declaration(xmlfile, out)
-        validate_schema(schemafile, schema, candidate, out, all_errors)
+        With report=True (the default), it also prints the result and
+        writes it to validate.file in the current directory.  It reports
+        only the first error, or every error if all_errors is True.
+        With report=False, it only returns the result.
+    """
+    schemas = {schemafile: adesutility.getSchema(schemafile)}
+    return run_validator(xmlfile, schemas, "validate.file" if report else None, all_errors)
     
 def main():
     # construct argument parser for a validation tool (input only)

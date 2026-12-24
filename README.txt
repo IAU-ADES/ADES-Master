@@ -1,3 +1,30 @@
+17-Dec-2026 - Made the package safe to call as a library (issue #103, step 1)
+       # Requires Python 3.9 or later
+       # Bad input raises ades.AdesError (a RuntimeError), which gives the line
+       #   with the problem.  The package no longer exits the process
+       # psvtoxml: each error names its line ("line 20: Record Mismatch: ...").
+       #   psvtoxml now reports an empty file and a row with too many fields
+       #   clearly, with exit code 255.  Before, it failed with a NameError (exit code 1)
+       # psvtoxml: a last line without a newline keeps its last character.  Before,
+       #   psvtoxml dropped it ("Fit e5;" became "Fit e5")
+       # psvtoxml: refuses a keyword header that names a field twice, with exit code
+       #   255 and no output file.  Before, it kept only the second value (issue #106)
+       # xmltompc80col: packs a provID in the pre-1925 form, such as A861 EA
+       #   (1861 EA), by its real year, as I61E00A.  Before, it failed with
+       #   "invalid provID" (issue #100).  mpc80coltoxml now unpacks I61E00A as
+       #   A861 EA, the MPC's form for a year before 1925.  Before, it wrote 1861 EA
+       # Validators (valsubmit, valgeneral, valall, validate, valades) return a
+       #   ValidationResult (ok, errors, has_xml_declaration).  With report=False,
+       #   they do not print or write <schema_name>.file.  The default is unchanged
+       # Each thread keeps its own cache of schemas, and builds a schema again when
+       #   its file changes.  The ADES tables are read on first use
+       # psvtoxml keeps its state in a new PSVParser for each file.  parsePSV() and
+       #   the module variables it used (firstLine, state, stack, headerVals) still
+       #   work, as wrappers around one shared PSVParser
+       # xmltompc80col takes an mpcfile argument.  mpc80coltoxml, xmltompc80col and
+       #   xmltopsv keep their state in module globals, so they run one call at a time
+       # Command-line names, arguments and outputs do not change otherwise
+
 30-Sep-2026 - Added `--report-all-errors` option to the validation tools
        # List every schema error with its line number instead of stopping at the first one
        # Applies to `valgeneral`, `valall`, `valsubmit`, `validate` and `valades`

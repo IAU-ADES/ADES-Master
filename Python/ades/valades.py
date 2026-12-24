@@ -25,14 +25,13 @@ from __future__ import unicode_literals
 import sys
 import argparse
 
+from ades import adesutility
 from ades import xmlutility
 from ades.valutility import format_schema_errors
 from ades import convertutility
 
 def valades(adesmaster, xsltschema, xmlfile, all_errors=False):
-    xml_tree = xmlutility.readXML(adesmaster)
-    xslt_tree = xmlutility.readXML(xsltschema)
-    schema = xmlutility.XMLtoSchemaViaXSLT(xml_tree, xslt_tree)
+    schema = adesutility.getSchemaViaXSLT(xsltschema, adesmaster)
 
     candidate = xmlutility.readXML(xmlfile)
 
