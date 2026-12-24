@@ -1,3 +1,12 @@
+17-Dec-2026 - Added `ades.validate_document()`, to validate ADES in memory (issue #103, step 3)
+       # report = ades.validate_document(doc, "submit"), or "general": the same answer as
+       #   valsubmit.py and valgeneral.py.  See doc/python-api.md
+       # report.issues has every error, with its field, record and line in the XML or PSV file
+       # A document of another version, such as 2017, gets one clear error
+       # ades.checks.future_obstimes(doc) finds each obsTime in the future.  This is not a
+       #   rule of ADES, so validate_document() does not check it
+       # The command-line tools are unchanged
+
 17-Dec-2026 - Added `ades.read()`, to read ADES XML or PSV in memory (issue #103, step 2)
        # doc = ades.read(source) takes str, bytes, a pathlib.Path or a binary file object
        # doc.records() gives each observation: its fields as strings, its obsContext and
