@@ -1,3 +1,16 @@
+18-Dec-2026 - Package hygiene: metadata, version, typing; versioning policy
+       # Semantic versioning from 1.0.0: VERSIONING.md says what is public and
+       #   which version number each kind of change needs
+       # iau-ades no longer installs json5 and pyyaml. It never used them. Code
+       #   that imports yaml or json5 must now list them in its own dependencies
+       # ades.__version__ gives the installed version; ades.__all__ lists the
+       #   supported library API (doc/python-api.md, "Public API and stability")
+       # The package ships py.typed, for type checkers
+       # Package metadata: description, classifiers and project URLs
+       # Removed the Python 2 `from __future__` imports, which do nothing on Python 3
+       # We did not move, rename or remove anything. Every module, function,
+       #   command and data file is where it was. The commands behave as before
+
 18-Dec-2026 - Added obs80 output in memory
        # doc.to_obs80() returns the text xmltompc80col writes (header=False is
        #   --noHeader, low_precision=True is --lowPrec); record.obs80_lines() gives
