@@ -455,13 +455,19 @@ class PSVParser(object):
        Pass the lines of one PSV file to feed(), one at a time.  Then
        call finish() to get the tree.  Both raise ades.AdesError, with
        the number of the PSV line, on an error.
+
+       If sources is a dict, the parser adds to it, for each record and
+       each element outside the records: element -> (its PSV line, the
+       line of its keyword header or None).
    """
 
-   def __init__(self):
+   def __init__(self, sources=None):
+      self.sources = sources
       self.state = EMPTY_STATE
       self.stack = None          # ElementStack, created from the version line
       self.headerType = None     # record type of the current keyword header
       self.headerVals = []       # field names of the current keyword header
+      self.headerLine = None     # line of the current keyword header
       self.lineNumber = 0
 
    def feed(self, line):
@@ -473,6 +479,19 @@ class PSVParser(object):
          # ValueError: lxml refuses an invalid element name ("# 123bad"),
          # or text with characters that XML does not allow
          raise AdesError(str(e), line=self.lineNumber) from e
+      if self.sources is not None and self.stack is not None:
+         self._addSources()
+
+   def _addSources(self):
+      """ adds the elements that the last line made to sources """
+      inData = self.state in (OBSDATA_STATE, DATA_STATE)
+      *parents, top = self.stack.elementStack
+      for element in parents:
+         self.sources.setdefault(element, (self.lineNumber, None))
+      self.sources.setdefault(top, (self.lineNumber, self.headerLine if inData else None))
+      if not inData:  # a '!' line adds to the top element.  A record's fields use its line
+         for element in top[-1:]:
+            self.sources.setdefault(element, (self.lineNumber, None))
 
    def finish(self):
       """ finish() returns the XML tree """
@@ -514,6 +533,7 @@ class PSVParser(object):
          if twice:
             raise RuntimeError("keyword header names a field more than once: "
                                + ", ".join(twice))
+         self.headerLine = self.lineNumber
       self.state = action(self, self.state, nextState, record, fields)
 
 
