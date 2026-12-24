@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="1216" viewBox="0 0 980 1216" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>The iau-ades library API (issue #103), pull request by pull request</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a94a3"/></marker></defs>
+<text x="60" y="44" font-size="24" font-weight="700" fill="#1f2933">iau-ades as a library: the pull requests of issue #103</text>
+<text x="60" y="72" font-size="15" fill="#52606d">In merge order, top to bottom. Each builds on the one above it.</text>
+<rect x="60" y="94" width="16" height="16" rx="3" fill="#eef1f5" stroke="#5b6b7f" stroke-width="2"/>
+<text x="84" y="107" font-size="14" fill="#323f4b">Tests only</text>
+<rect x="196.0" y="94" width="16" height="16" rx="3" fill="#fbeee6" stroke="#c2571a" stroke-width="2"/>
+<text x="220.0" y="107" font-size="14" fill="#323f4b">Changes existing tools</text>
+<rect x="423.2" y="94" width="16" height="16" rx="3" fill="#e9f4ed" stroke="#2f7d4f" stroke-width="2"/>
+<text x="447.2" y="107" font-size="14" fill="#323f4b">New code only</text>
+<rect x="582.0" y="94" width="16" height="16" rx="3" fill="#f1ecf7" stroke="#6a4c93" stroke-width="2"/>
+<text x="606.0" y="107" font-size="14" fill="#323f4b">Packaging and docs</text>
+<rect x="60" y="150" width="880" height="84" rx="10" fill="#eef1f5" stroke="#5b6b7f" stroke-width="1.5"/>
+<rect x="60" y="150" width="8" height="84" rx="4" fill="#5b6b7f"/>
+<text x="84" y="180" font-size="17" font-weight="700" fill="#5b6b7f">#104</text>
+<text x="146" y="180" font-size="17" font-weight="600" fill="#1f2933">Record today's behaviour</text>
+<text x="146" y="204" font-size="14.5" fill="#323f4b">Records the current output of every converter and validator as golden files,</text>
+<text x="146" y="223" font-size="14.5" fill="#323f4b">so a test fails if a later change alters the output of a command-line tool.</text>
+<line x1="104" y1="236" x2="104" y2="256" stroke="#8a94a3" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="260" width="880" height="122" rx="10" fill="#fbeee6" stroke="#c2571a" stroke-width="1.5"/>
+<rect x="60" y="260" width="8" height="122" rx="4" fill="#c2571a"/>
+<text x="84" y="290" font-size="17" font-weight="700" fill="#c2571a">#105</text>
+<text x="146" y="290" font-size="17" font-weight="600" fill="#1f2933">Make the existing code safe to call from Python</text>
+<text x="146" y="314" font-size="14.5" fill="#323f4b">Repeated and parallel calls work. Validators can return every error without printing.</text>
+<text x="146" y="333" font-size="14.5" fill="#323f4b">Fixes to psvtoxml: errors give line numbers, the last character of a file is kept,</text>
+<text x="146" y="352" font-size="14.5" fill="#323f4b">and a field named twice in a header is refused (#106). Pre-1925 designations such</text>
+<text x="146" y="371" font-size="14.5" fill="#323f4b">as A861 EA are now packed, as I61E00A (#100).</text>
+<line x1="104" y1="384" x2="104" y2="404" stroke="#8a94a3" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="408" width="880" height="84" rx="10" fill="#e9f4ed" stroke="#2f7d4f" stroke-width="1.5"/>
+<rect x="60" y="408" width="8" height="84" rx="4" fill="#2f7d4f"/>
+<text x="84" y="438" font-size="17" font-weight="700" fill="#2f7d4f">#107</text>
+<text x="146" y="438" font-size="17" font-weight="600" fill="#1f2933">Read: ades.read()</text>
+<text x="146" y="462" font-size="14.5" fill="#323f4b">XML or PSV, from text, bytes or a file, into records and contexts.</text>
+<text x="146" y="481" font-size="14.5" fill="#323f4b">Values stay strings. Each problem gives its line in the file the observer wrote.</text>
+<line x1="104" y1="494" x2="104" y2="514" stroke="#8a94a3" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="518" width="880" height="84" rx="10" fill="#e9f4ed" stroke="#2f7d4f" stroke-width="1.5"/>
+<rect x="60" y="518" width="8" height="84" rx="4" fill="#2f7d4f"/>
+<text x="84" y="548" font-size="17" font-weight="700" fill="#2f7d4f">#108</text>
+<text x="146" y="548" font-size="17" font-weight="600" fill="#1f2933">Validate: ades.validate_document()</text>
+<text x="146" y="572" font-size="14.5" fill="#323f4b">Checks the XSD only, so it agrees with valsubmit.py. Gives every error, with its PSV line.</text>
+<text x="146" y="591" font-size="14.5" fill="#323f4b">Optional, not part of ADES: ades.checks.future_obstimes().</text>
+<line x1="104" y1="604" x2="104" y2="624" stroke="#8a94a3" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="628" width="880" height="84" rx="10" fill="#e9f4ed" stroke="#2f7d4f" stroke-width="1.5"/>
+<rect x="60" y="628" width="8" height="84" rx="4" fill="#2f7d4f"/>
+<text x="84" y="658" font-size="17" font-weight="700" fill="#2f7d4f">#109</text>
+<text x="146" y="658" font-size="17" font-weight="600" fill="#1f2933">Read values from records</text>
+<text x="146" y="682" font-size="14.5" fill="#323f4b">get_float(), get_decimal(), get_time(), designation() and the position fields.</text>
+<text x="146" y="701" font-size="14.5" fill="#323f4b">allowed_fields() and always_required_fields() take their lists from adesmaster.xml.</text>
+<line x1="104" y1="714" x2="104" y2="734" stroke="#8a94a3" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="738" width="880" height="84" rx="10" fill="#e9f4ed" stroke="#2f7d4f" stroke-width="1.5"/>
+<rect x="60" y="738" width="8" height="84" rx="4" fill="#2f7d4f"/>
+<text x="84" y="768" font-size="17" font-weight="700" fill="#2f7d4f">#110</text>
+<text x="146" y="768" font-size="17" font-weight="600" fill="#1f2933">Write: doc.to_xml(), doc.to_psv()</text>
+<text x="146" y="792" font-size="14.5" fill="#323f4b">Writes a document as text. Refuses anything that PSV cannot hold.</text>
+<text x="146" y="811" font-size="14.5" fill="#323f4b">xmltopsv gives the same output, and two calls no longer share data.</text>
+<line x1="104" y1="824" x2="104" y2="844" stroke="#8a94a3" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="848" width="880" height="84" rx="10" fill="#e9f4ed" stroke="#2f7d4f" stroke-width="1.5"/>
+<rect x="60" y="848" width="8" height="84" rx="4" fill="#2f7d4f"/>
+<text x="84" y="878" font-size="17" font-weight="700" fill="#2f7d4f">#116</text>
+<text x="146" y="878" font-size="17" font-weight="600" fill="#1f2933">Write obs80: doc.to_obs80()</text>
+<rect x="705.6" y="860" width="218.4" height="24" rx="12" fill="#fbeee6" stroke="#c2571a" stroke-width="1.5"/>
+<text x="814.8" y="877" font-size="13" font-weight="600" fill="#c2571a" text-anchor="middle">+ 2 fixes to xmltompc80col</text>
+<text x="146" y="902" font-size="14.5" fill="#323f4b">MPC 80-column lines as strings, so the MPC's software no longer needs to change the package.</text>
+<text x="146" y="921" font-size="14.5" fill="#323f4b">Fixes: radar lines now pack the reference, and a rover's altitude now fits its columns.</text>
+<line x1="104" y1="934" x2="104" y2="954" stroke="#8a94a3" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="958" width="880" height="84" rx="10" fill="#f1ecf7" stroke="#6a4c93" stroke-width="1.5"/>
+<rect x="60" y="958" width="8" height="84" rx="4" fill="#6a4c93"/>
+<text x="84" y="988" font-size="17" font-weight="700" fill="#6a4c93">#115</text>
+<text x="146" y="988" font-size="17" font-weight="600" fill="#1f2933">Packaging</text>
+<text x="146" y="1012" font-size="14.5" fill="#323f4b">Python 3.9 or later, metadata, ades.__version__, type hints, semantic versioning.</text>
+<text x="146" y="1031" font-size="14.5" fill="#323f4b">No longer installs json5 and pyyaml, which the package never used.</text>
+<line x1="104" y1="1044" x2="104" y2="1064" stroke="#8a94a3" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="1068" width="880" height="84" rx="10" fill="#f1ecf7" stroke="#6a4c93" stroke-width="1.5"/>
+<rect x="60" y="1068" width="8" height="84" rx="4" fill="#6a4c93"/>
+<text x="84" y="1098" font-size="17" font-weight="700" fill="#6a4c93">#113</text>
+<text x="146" y="1098" font-size="17" font-weight="600" fill="#1f2933">Guides and demo</text>
+<text x="146" y="1122" font-size="14.5" fill="#323f4b">doc/getting-started.md, this diagram, a list of every change to the tools, and a</text>
+<text x="146" y="1141" font-size="14.5" fill="#323f4b">demo notebook that shows the new API at work.</text>
+<text x="60" y="1192" font-size="14.5" font-weight="600" fill="#1f2933">Unchanged throughout:</text>
+<text x="228" y="1192" font-size="14.5" fill="#323f4b">the standard itself (adesmaster.xml, the XSDs, the XSLTs), and the command-line</text>
+<text x="228" y="1213" font-size="14.5" fill="#323f4b">tools' names, arguments and output, apart from the fixes marked in orange.</text>
+</svg>
