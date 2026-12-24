@@ -6,6 +6,9 @@ validates it with `ades.validate_document()`, and writes it as text with
 converters and validators use the same code. So every tool that reads,
 validates or writes ADES this way does it in the same way.
 
+New to iau-ades? Start with [getting-started.md](getting-started.md), a
+short introduction with a worked example.
+
 > **Reading is not validating.** `ades.read()` succeeds for any document it
 > can read without losing part of it. That does not mean that the document
 > is valid ADES, or that the MPC will accept it. For example, a record may
