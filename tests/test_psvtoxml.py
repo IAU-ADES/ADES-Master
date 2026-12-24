@@ -4,8 +4,9 @@ Test conversion from psv to xml
 
 #Import global
 import os
-import subprocess
 import sys
+
+from script_runner import run_script
 
 from ades import psvtoxml
 
@@ -16,7 +17,7 @@ def test_psv_to_xml_conversion():
     xml_outfile = "output/2023MQ5.xml"
     if os.path.exists(xml_outfile):
         os.remove(xml_outfile)
-    subprocess.run("psvtoxml.py "+psv_infile+" "+xml_outfile,shell=True)       
+    run_script("psvtoxml.py", psv_infile, xml_outfile)
     assert(os.path.exists(xml_outfile) and os.stat(xml_outfile).st_size != 0)
     
 #Testing the script as a function
@@ -36,9 +37,8 @@ def test_psv_bad_headers_fail():
     xml_outfile = "output/fail_headers.xml"
     if os.path.exists(xml_outfile):
         os.remove(xml_outfile)
-    result = subprocess.run(
-        "psvtoxml.py " + psv_infile + " " + xml_outfile,
-        shell=True, capture_output=True, text=True
+    result = run_script(
+        "psvtoxml.py", psv_infile, xml_outfile, capture_output=True, text=True
     )
     assert result.returncode != 0
     assert "unrecognized header field" in result.stdout
@@ -50,8 +50,6 @@ def test_psv_valid_headers_pass():
     xml_outfile = "output/pass_headers.xml"
     if os.path.exists(xml_outfile):
         os.remove(xml_outfile)
-    result = subprocess.run(
-        "psvtoxml.py " + psv_infile + " " + xml_outfile, shell=True
-    )
+    result = run_script("psvtoxml.py", psv_infile, xml_outfile)
     assert result.returncode == 0
     assert(os.path.exists(xml_outfile) and os.stat(xml_outfile).st_size != 0)

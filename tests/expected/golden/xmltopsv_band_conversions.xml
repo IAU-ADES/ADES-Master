@@ -1,0 +1,19 @@
+# version=2017
+# observatory
+! mpcCode XXX
+! name testcase
+# submitter
+! name A. Stronomer
+! institution University of Science
+# observers
+! name A. Stronomer
+# measurers
+! name A. Stronomer
+# telescope
+! aperture 0.5
+! design Reflector
+! detector CCD
+trkSub |mode|stn |obsTime                |ra          |dec         |rmsRA  |rmsDec |astCat|mag  |rmsMag|band|logSNR
+A10TlFw| CCD|XXX |2023-03-07T09:29:20.88Z|256.566210  |-19.007690  |0.136  |0.136  | Gaia2|14.26|0.024 |  VR|1.620
+A10TlFw| CCD|XXX |2023-03-07T09:30:20.88Z|257.566210  |-19.007690  |0.136  |0.136  | Gaia2|14.26|0.024 |  Rj|1.620
+A10TlFw| CCD|XXX |2023-03-07T09:33:28.07Z|256.567400  |-19.007770  |0.135  |0.135  | Gaia2|14.14|0.021 |  Sg|1.678
