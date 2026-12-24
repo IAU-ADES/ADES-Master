@@ -1,11 +1,22 @@
 [project]
 name = "iau-ades"
 dynamic = ['version']
+description = "Reference tools for the IAU Astrometry Data Exchange Standard (ADES)"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
 dependencies = [
-    "json5",
     "lxml",
-    "xmltodict",
-    "pyyaml"
+    "xmltodict"
 ]
 readme = "README.txt"
 requires-python = ">=3.9"
@@ -24,6 +35,11 @@ requires-python = ">=3.9"
 "xmltompc80col.py" = "ades.xmltompc80col:main"
 "xmltopsv.py" = "ades.xmltopsv:main"
 
+[project.urls]
+Homepage = "https://github.com/IAU-ADES/ADES-Master"
+Source = "https://github.com/IAU-ADES/ADES-Master"
+Issues = "https://github.com/IAU-ADES/ADES-Master/issues"
+
 [project.optional-dependencies]
 test = [
     "pytest"
@@ -37,7 +53,7 @@ build-backend = "setuptools.build_meta"
 ades = "Python/ades"
 
 [tool.setuptools.package-data]
-ades = ["data/xml/*.xml", "data/xsd/*.xsd", "data/xslt/*/*.xslt"]
+ades = ["data/xml/*.xml", "data/xsd/*.xsd", "data/xslt/*/*.xslt", "py.typed"]
 
 [tool.setuptools_scm]
 write_to = "Python/ades/_version.py"
