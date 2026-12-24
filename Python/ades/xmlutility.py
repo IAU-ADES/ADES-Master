@@ -77,6 +77,19 @@ from lxml.etree import Element as XMLElement
 # XML utilities
 #-------------------------------------------------------------------
 
+def serializeXML(tree, encoding="UTF-8"):
+   """ serializeXML(tree, encoding) returns the bytes of tree as an ADES
+       XML file.  The bytes are indented, with an XML declaration that
+       names encoding.
+
+       For encoding "UTF-8" these are the bytes that psvtoxml writes.
+       AdesDocument.to_xml() returns them as text.  (psvtoxml writes with
+       tree.write(), which writes the encoding in its declaration in
+       capitals, so "UTF-8" for --output-encoding utf-8.  tostring() keeps
+       the encoding name exactly as it is given.)
+   """
+   return XMLTree.tostring(tree, pretty_print=True, xml_declaration=True, encoding=encoding)
+
 def readXML(xmlFile):
    """ reads in xml file -- this is encoding agnostic.
 

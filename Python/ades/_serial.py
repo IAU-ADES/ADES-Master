@@ -7,12 +7,12 @@ import threading
 def serialized(function):
     """Run the calls of function one at a time, from any thread.
 
-    Use it for the converters that keep their working state in module
-    globals (mpc80coltoxml, xmltompc80col, xmltopsv).  If two calls ran at
-    the same time, they would mix their state and their output files.
-    The lock is reentrant, that is, a function may call itself while it
-    holds the lock.  If the state moved into a new object for each call,
-    as PSVParser does for psvtoxml, the calls could run in parallel.
+    For the converters that keep their working state in module globals
+    (mpc80coltoxml, xmltompc80col).  Calls at the same time would mix
+    their state and their output files.  The lock is reentrant, so a
+    function may call itself.  We could move that state into one object
+    for each call, as PSVParser does for psvtoxml and PSVWriter does for
+    xmltopsv.  Then the calls could run in parallel.
     """
     lock = threading.RLock()
 

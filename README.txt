@@ -1,3 +1,20 @@
+17-Dec-2026 - Added writing in memory (issue #103, step 5)
+       # doc.to_xml() and doc.to_psv() return the text that psvtoxml and
+       #   xmltopsv write.  to_psv() never drops data without telling you.
+       #   For what PSV cannot hold, it raises ades.AdesError with the line.
+       #   Examples: a field named twice, localUse content, an attribute, or
+       #   "|" or a line break in a value.  xmltopsv drops or garbles these.
+       #   to_psv() aligns columns by the field's type, so it writes text with
+       #   several "." that xmltopsv refuses
+       # doc.updated(): a document whose record numbers match a changed tree
+       # xmltopsv is now a wrapper around ades.psvwriter.PSVWriter, which keeps
+       #   its state in the writer.  So conversions can run in parallel threads,
+       #   not only one at a time.  Its output, with its errors, is unchanged.
+       #   Its old functions (processAdesElement, printDataDicts, and others),
+       #   encodedout and tables still work, as wrappers around one shared
+       #   PSVWriter
+       # See doc/python-api.md
+
 17-Dec-2026 - Added convenience accessors (issue #103, step 4)
        # record.designation(): permID, provID or artSat, and its field. A trkSub
        #   is unique only inside its submission, so it cannot match across files
