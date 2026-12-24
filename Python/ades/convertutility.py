@@ -37,8 +37,14 @@ def call_with_files(call, args):
         if filename is not None and type(filename) not in [str, bytes, os.PathLike]:
             raise ValueError(f"{filename} is not a filename")
 
-    # open temporary files
-    with tempfile.NamedTemporaryFile() as tmp_i, tempfile.NamedTemporaryFile() as tmp_o:
+    # Make the temporary files in a temporary directory, not with
+    # NamedTemporaryFile. On Windows, a NamedTemporaryFile cannot be opened
+    # again by name while it is open, and the converters open files by name.
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_i = os.path.join(tmp_dir, "input")
+        tmp_o = os.path.join(tmp_dir, "output")
+        for name in (tmp_i, tmp_o):
+            builtins.open(name, "w").close()
         args_input = getattr(args, "input")
         args_input_encoding = getattr(args, "input_encoding")
         # check if command line input is stdin
@@ -46,10 +52,10 @@ def call_with_files(call, args):
             # encode the stdin byte stream using the specified input encoding
             i = io.TextIOWrapper(sys.stdin.buffer, encoding=args_input_encoding)
             # write stdin to a temporary file
-            with builtins.open(tmp_i.name, "w", encoding=args_input_encoding) as f:
+            with builtins.open(tmp_i, "w", encoding=args_input_encoding) as f:
                 f.write(i.read())
             # replace function input with the name of the temporary file
-            i = tmp_i.name
+            i = tmp_i
         else:
             # verify that the input is interpretable as a filename
             verify_filename(args_input)
@@ -62,7 +68,7 @@ def call_with_files(call, args):
         # check if output is stdout
         if args_output == sys.stdout:
             # use temporary file name as function output
-            o = tmp_o.name
+            o = tmp_o
         else:
             # verify that the output is interpretable as a filename
             verify_filename(args_output)
@@ -77,7 +83,7 @@ def call_with_files(call, args):
             args_output_encoding = getattr(args, "output_encoding")
             # print the contents of the temporary output file to stdout, using the desired output encoding
             o = io.TextIOWrapper(sys.stdout.buffer, encoding=args_output_encoding)
-            with builtins.open(tmp_o.name, "r", encoding=args_output_encoding) as f:
+            with builtins.open(tmp_o, "r", encoding=args_output_encoding) as f:
                 o.write(f.read())
 
 def conversion_parser(parser=None, input_help=None, output_help=None, **kwargs):

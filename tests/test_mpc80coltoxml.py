@@ -11,6 +11,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 from ades import mpc80coltoxml
+from script_runner import run_script
 
 # ------------------ Testing without the header ------------------
 #Testing file without the header - this test should pass
@@ -19,7 +20,7 @@ def test_mpc80coltoxml_mpcfile():
     xmlfile = "output/K20Q04A_test.xml"
     if os.path.exists(xmlfile):
         os.remove(xmlfile)
-    subprocess.run("mpc80coltoxml.py "+obsfile+" "+xmlfile,shell=True)
+    run_script("mpc80coltoxml.py", obsfile, xmlfile)
     assert(os.path.exists(xmlfile) and os.stat(xmlfile).st_size != 0)
 
 def test_mpc80coltoxml_mpcfile_routine():
@@ -37,7 +38,7 @@ def test_mpc80coltoxml_submitted_nosplit():
     xmlfile = "output/85_test_nosplit.xml"
     if os.path.exists(xmlfile):
         os.remove(xmlfile)
-    subprocess.run("mpc80coltoxml.py --nosplit "+obsfile+" "+xmlfile,shell=True)
+    run_script("mpc80coltoxml.py", "--nosplit", obsfile, xmlfile)
     assert(os.path.exists(xmlfile) and os.stat(xmlfile).st_size != 0)
     
 def test_mpc80coltoxml_submitted_nosplit_routine():
@@ -55,7 +56,7 @@ def test_mpc80coltoxml_submitted_split():
     xmlfile = "output/85_test_split.xml"
     if os.path.exists(xmlfile):
         os.remove(xmlfile)
-    subprocess.run("mpc80coltoxml.py "+obsfile+" "+xmlfile,shell=True)
+    run_script("mpc80coltoxml.py", obsfile, xmlfile)
     print('******* Test 3 should fail ********')
     assert(os.path.exists(xmlfile))
     

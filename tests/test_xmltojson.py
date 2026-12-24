@@ -6,6 +6,8 @@ Test xml2json conversion routine
 import os, sys
 import subprocess
 
+from script_runner import run_script
+
 # Define useful paths (for import & subprocess)
 master_dir =  os.path.dirname(os.path.dirname(__file__))
 test_dir = os.path.join(master_dir, "tests")
@@ -22,7 +24,7 @@ def test_xml2json_A():
     jsonfile = os.path.join(test_dir, "output/319.json")
     if os.path.exists(jsonfile):
         os.remove(jsonfile)
-    subprocess.run(f"{x2j_py} {xmlfile} {jsonfile}",shell=True)
+    run_script(x2j_py, xmlfile, jsonfile)
     assert(os.path.exists(jsonfile) and os.stat(jsonfile).st_size != 0)
     
 def test_xml2json_B():
@@ -36,8 +38,8 @@ def test_xml2json_B():
         os.remove(xmlfile2)
 
     #Do the roundtrip conversion
-    subprocess.run(f"{x2j_py} {xmlfile} {jsonfile}",shell=True)
-    subprocess.run(f"{j2x_py} {jsonfile} {xmlfile2}",shell=True)
+    run_script(x2j_py, xmlfile, jsonfile)
+    run_script(j2x_py, jsonfile, xmlfile2)
 
     # Check that the output files exist and are not empty
     assert(os.path.exists(jsonfile) and os.stat(jsonfile).st_size != 0)
@@ -47,9 +49,9 @@ def test_xml2json_B():
     # NB I am doing this because the output XML is not EXACTLY the same as the input XML:...
     #  - some of the formatting changes (e.g. single versus double quotes, different whitespace, ...
     #  - As such, it's easier just to check that the output XML remains valid
-    result = subprocess.run(f"{valsubmit_py} {xmlfile}",shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    result = run_script(valsubmit_py, xmlfile, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     assert result.stdout.strip() == 'submit is OK' ,f'expected `submit is OK`, got {result.stdout}'
-    result = subprocess.run(f"{valsubmit_py} {xmlfile2}",shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    result = run_script(valsubmit_py, xmlfile2, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     assert result.stdout.strip() == 'submit is OK' ,f'expected `submit is OK`, got {result.stdout}'
 
 def test_xml2json_C():
@@ -65,8 +67,8 @@ def test_xml2json_C():
             os.remove(xmlfile2)
 
         #Do the roundtrip conversion
-        subprocess.run(f"{x2j_py} {xmlfile} {jsonfile}",shell=True)
-        subprocess.run(f"{j2x_py} {jsonfile} {xmlfile2}",shell=True)
+        run_script(x2j_py, xmlfile, jsonfile)
+        run_script(j2x_py, jsonfile, xmlfile2)
 
         # Check that the output files exist and are not empty
         assert(os.path.exists(jsonfile) and os.stat(jsonfile).st_size != 0), f'problem with {jsonfile}'
@@ -76,9 +78,9 @@ def test_xml2json_C():
         # NB I am doing this because the output XML is not EXACTLY the same as the input XML:...
         #  - some of the formatting changes (e.g. single versus double quotes, different whitespace, ...
         #  - As such, it's easier just to check that the output XML remains valid
-        result = subprocess.run(f"{valgeneral_py} {xmlfile}",shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        result = run_script(valgeneral_py, xmlfile, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         assert result.stdout.strip() == 'general is OK' ,f'{xmlfile}:expected `submit is OK`, got {result.stdout}'
-        result = subprocess.run(f"{valgeneral_py} {xmlfile2}",shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        result = run_script(valgeneral_py, xmlfile2, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         assert result.stdout.strip() == 'general is OK' ,f'{xmlfile2}:expected `submit is OK`, got {result.stdout}'
 
 def test_xml2json_D():

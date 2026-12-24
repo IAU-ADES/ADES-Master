@@ -1,0 +1,119 @@
+{
+    "ades": {
+        "@version": "2017",
+        "obsBlock": {
+            "obsContext": {
+                "observatory": {
+                    "mpcCode": "V00",
+                    "name": "Bok NEO Survey"
+                },
+                "submitter": {
+                    "name": "E. J. Christensen"
+                },
+                "observers": {
+                    "name": "R. A. Mastaler"
+                },
+                "measurers": {
+                    "name": [
+                        "M. J. Brucker",
+                        "C. E. Woodward",
+                        "D. Fay",
+                        "J. B. Fazekas",
+                        "D. C. Fuls",
+                        "A. R. Gibbs",
+                        "H. Groeller",
+                        "J. K. Hogan",
+                        "R. A. Kowalski",
+                        "S. M. Larson",
+                        "C. Lejoly",
+                        "G. J. Leonard",
+                        "R. A. Mastaler",
+                        "R. S. McMillan",
+                        "D. Rankin",
+                        "R. L. Seaman",
+                        "A. Serrano",
+                        "F. C. Shelly",
+                        "K. W. Wierzchos"
+                    ]
+                },
+                "telescope": {
+                    "design": "reflector",
+                    "aperture": "2.25",
+                    "detector": "4x4K mosaic CCD"
+                }
+            },
+            "obsData": {
+                "optical": [
+                    {
+                        "trkSub": "K23X07X",
+                        "mode": "CCD",
+                        "stn": "V00",
+                        "obsTime": "2024-01-18T07:05:16.287Z",
+                        "ra": "106.650255",
+                        "dec": "33.756980",
+                        "rmsCorr": "-0.0431",
+                        "astCat": "Gaia2",
+                        "mag": "19.01",
+                        "rmsMag": "0.262",
+                        "band": "G",
+                        "photCat": "Gaia2",
+                        "logSNR": "1.698",
+                        "rmsFit": "0.102",
+                        "nStars": "11634"
+                    },
+                    {
+                        "trkSub": "K23X07X",
+                        "mode": "CCD",
+                        "stn": "V00",
+                        "obsTime": "2024-01-18T07:18:30.922Z",
+                        "ra": "106.687635",
+                        "dec": "33.768420",
+                        "rmsCorr": "-0.0570",
+                        "astCat": "Gaia2",
+                        "mag": "19.00",
+                        "rmsMag": "0.257",
+                        "band": "G",
+                        "photCat": "Gaia2",
+                        "logSNR": "1.676",
+                        "rmsFit": "0.093",
+                        "nStars": "11660"
+                    },
+                    {
+                        "trkSub": "K23X07X",
+                        "mode": "CCD",
+                        "stn": "V00",
+                        "obsTime": "2024-01-18T07:27:18.921Z",
+                        "ra": "106.712385",
+                        "dec": "33.775960",
+                        "rmsCorr": "-0.0718",
+                        "astCat": "Gaia2",
+                        "mag": "19.17",
+                        "rmsMag": "0.255",
+                        "band": "G",
+                        "photCat": "Gaia2",
+                        "logSNR": "1.788",
+                        "rmsFit": "0.088",
+                        "nStars": "11609"
+                    },
+                    {
+                        "trkSub": "K23X07X",
+                        "mode": "CCD",
+                        "stn": "V00",
+                        "obsTime": "2024-01-18T07:36:08.173Z",
+                        "ra": "106.737360",
+                        "dec": "33.783530",
+                        "rmsCorr": "-0.0751",
+                        "astCat": "Gaia2",
+                        "mag": "18.99",
+                        "rmsMag": "0.254",
+                        "band": "G",
+                        "photCat": "Gaia2",
+                        "logSNR": "1.840",
+                        "rmsFit": "0.097",
+                        "nStars": "11663"
+                    }
+                ]
+            }
+        }
+    }
+}
