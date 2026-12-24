@@ -223,6 +223,14 @@ class Record:
         or a fraction finer than a microsecond: these raise AdesError."""
         return self._convert(name, parse_time)
 
+    def obs80_lines(self, low_precision: bool = False) -> List[str]:
+        """The one or two obs80 lines of this record.  See AdesDocument.to_obs80()."""
+        from ades.obs80writer import Obs80Writer
+
+        writer = Obs80Writer(strict=True, low_precision=low_precision)
+        return _written(writer, writer.writeRecord, self.element, "obs80",
+                        lambda _: self.source.line)
+
     def __repr__(self) -> str:
         return "<Record {} at {}>".format(self.type, self.source)
 
@@ -342,6 +350,20 @@ class AdesDocument:
         lines = _written(writer, writer.write, self.tree.getroot(), format,
                          lambda element: self._lines(element)[0])
         return "".join(line + "\n" for line in lines)
+
+    def to_obs80(self, header: bool = True, low_precision: bool = False) -> str:
+        """The document as MPC 80-column lines, as xmltompc80col writes them.
+
+        obs80 has no column for many ADES fields: it leaves these out.  It
+        raises AdesError, with the line, for a record that obs80 cannot
+        hold.  header=False is xmltompc80col --noHeader, and
+        low_precision=True is --lowPrec.
+        """
+        # imported here: python -m ades.packUtil warns if it is already imported
+        from ades.obs80writer import Obs80Writer
+
+        writer = Obs80Writer(strict=True, header=header, low_precision=low_precision)
+        return self._text(writer, "obs80")
 
     def __repr__(self) -> str:
         return "<AdesDocument {} version={!r}>".format(self.format, self.version)

@@ -250,6 +250,36 @@ format cannot hold something, they raise `AdesError`, with its line.
   - an `<ades>` element with no version;
   - a value that its column cannot hold, such as text in a number field.
 
+### MPC 80-column format (obs80)
+
+```python
+doc.to_obs80()                    # the text xmltompc80col writes
+doc.to_obs80(header=False)        # without COD, CON, OBS... (--noHeader)
+doc.to_obs80(low_precision=True)  # xmltompc80col --lowPrec
+record.obs80_lines()              # the one or two lines of one record
+```
+
+obs80 holds only part of ADES, so these leave out every field that has no
+obs80 column. They raise `AdesError`, with the line, for a record type that
+obs80 does not have, a missing field that obs80 needs, and a value that
+does not fit.
+
+**From fields in a dict**, for example from a database:
+
+```python
+from ades import obs80writer
+
+fields = {"permID": "433", "mode": "CCD", "stn": "568",
+          "obsTime": "2024-01-02T03:04:05.6Z", "ra": "123.456789",
+          "dec": "-12.345678", "astCat": "Gaia2", "mag": "15.2", "band": "G"}
+obs80writer.opticalLines(fields)  # also for occultation records
+obs80writer.opticalLines(fields, low_precision=True)
+obs80writer.radarLines(radar_fields)
+```
+
+They return a list of lines. They raise `RuntimeError` for a value that
+obs80 cannot hold, and `KeyError` for a missing field that obs80 needs.
+
 ### Changing a document
 
 Change the tree with lxml, then call `doc.updated()`:
@@ -288,6 +318,13 @@ The command-line tools keep their behaviour, because scripts depend on it.
 | A field named twice, `localUse` content, an attribute, or a `\|` or line break in a value | refused | data is lost or the line is wrong |
 | A text field with several ".", such as a `ref` of `Ann. Dearborn Obs. 4, 11, 9` | written | refused |
 | XML comments between elements | left out | fails |
+
+| Input | `doc.to_obs80()` | `xmltompc80col` |
+|---|---|---|
+| An `offset` or stand-alone residual record | refused | reported on standard output, left out |
+| A record missing a field obs80 needs | `AdesError` with the field and the line | `KeyError` |
+| A comment inside a value | written whole | cut at the comment |
+| An `obsBlock` with no records, after one with records | the earlier records written once | written again |
 
 ## Threads and large files
 

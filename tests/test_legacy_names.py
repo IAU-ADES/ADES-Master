@@ -6,7 +6,7 @@ import io
 import pytest
 from lxml import etree
 
-from ades import adesutility, psvtoxml, valutility, xmltopsv
+from ades import adesutility, psvtoxml, valutility, xmltompc80col, xmltopsv
 from ades import valall, valgeneral, validate, valsubmit
 from golden_cases import INPUT_DIR
 
@@ -50,3 +50,18 @@ def test_xmltopsv_keeps_its_tables():
         allowed, required, formats)
     assert (xmltopsv.allowedObsDataSet, xmltopsv.allowedObsBlockSet, xmltopsv.allowedAdesSet) == (
         set(allowed["obsData"]), set(allowed["obsBlock"]), set(allowed["ades"]))
+
+
+@pytest.mark.parametrize("name", ["obs.xml", "obs_v2022.xml", "band_conversions.xml"])
+@pytest.mark.parametrize("noHeader", [False, True])
+def test_xmltompc80col_functions_print_what_xmltompc80col_writes(
+        name, noHeader, tmp_path, monkeypatch):
+    monkeypatch.setattr(xmltompc80col, "noHeader", noHeader)
+    out = tmp_path / "out.obs"
+    xmltompc80col.xmltompc80col(str(INPUT_DIR / name), mpcfile=str(out))
+    monkeypatch.setattr(xmltompc80col, "encodedout", io.StringIO(), raising=False)
+    allowed = adesutility.getAdesTables()[0]
+    xmltompc80col.processAdesElement(
+        adesutility.readXML(str(INPUT_DIR / name)).getroot(),
+        *(xmltompc80col.setFromElementDictList(e, allowed) for e in ("obsData", "ades", "obsBlock")))
+    assert xmltompc80col.encodedout.getvalue() == out.read_text(encoding="utf-8")
