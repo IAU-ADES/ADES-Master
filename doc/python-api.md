@@ -3,6 +3,8 @@
 `iau-ades` reads ADES XML and PSV into memory. The command-line tools use
 the same code, so both read ADES in the same way.
 
+New to iau-ades? Start with [getting-started.md](getting-started.md).
+
 > **Reading is not validating.** `ades.read()` accepts any document that it
 > can read without losing part of it. The document may still be invalid
 > ADES, for example with a required field missing.
