@@ -1,3 +1,8 @@
+17-Dec-2026 - Added convenience accessors (issue #103, step 4).  See doc/python-api.md
+       # record.designation(), position_kind() and position_fields()
+       # record.get_float(), get_decimal(), get_int() and get_time()
+       # ades.always_required_fields() and ades.allowed_fields(), from adesmaster.xml
+
 17-Dec-2026 - Added `ades.validate_document()`, to validate ADES in memory (issue #103, step 3)
        # report = ades.validate_document(doc, "submit"), or "general": the same answer as
        #   valsubmit.py and valgeneral.py.  See doc/python-api.md

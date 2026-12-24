@@ -68,6 +68,59 @@ doc.tree        # the lxml tree, as psvtoxml would write it for a PSV file
 - **A field that holds other elements** (only `localUse` may) is not in
   `fields`. Use `record.element`.
 
+## Designations, positions and typed values
+
+```python
+record.designation()        # ObjectId(field="permID", value="433"), or None
+record.position_kind()      # "absolute", "offset" or None
+record.position_fields()    # ("ra", "dec"), ("deltaRA", "deltaDec"), ("dist", "pa"), or None
+record.get_float("ra")      # 215.1, or None if absent or empty
+record.get_decimal("ra")    # Decimal("215.100"): every digit as written
+record.get_int("nStars")    # 183
+record.get_time()           # obsTime as an aware UTC datetime
+```
+
+**`designation()`** returns the first of `permID`, `provID` and `artSat`
+that the record has. An unidentified tracklet has only a `trkSub`, which is
+unique only inside one submission. So do not use `record.get("trkSub")`
+alone to group observations from several files.
+
+**`position_fields()`** depends on the record type. It is `None` if one
+field of the pair is missing.
+
+| Record type | Kind | Fields | Units | Relative to |
+|---|---|---|---|---|
+| optical | `"absolute"` | `ra`, `dec` | degrees (J2000.0 astrometric) | |
+| offset | `"offset"` | `deltaRA`, `deltaDec` | arcseconds; `deltaRA` is Δ(RA·cos Dec) | `obsCenter` |
+| offset | `"offset"` | `dist`, `pa` | arcseconds; position angle in degrees | `obsCenter` |
+| occultation | `"offset"` | as for offset | as for offset | the star at `raStar`, `decStar` (degrees) |
+| radar, other | `None` | | | |
+
+**The `get_` methods** return `None` for a field that is absent or empty.
+They raise `AdesError`, with the line, for a value they cannot convert:
+
+- a number that is not plain decimal, such as `nan` or `inf`;
+- for `get_float()`, a number too large or too small for a float;
+- for `get_time()`, a leap second (`23:59:60`) or a fraction finer than a
+  microsecond, because a `datetime` cannot hold them. `24:00:00Z` is
+  midnight at the end of the day.
+
+## Fields of each record type
+
+```python
+ades.always_required_fields("optical")      # ("mode", "stn", "obsTime", "ra", "dec", "astCat")
+ades.allowed_fields("optical")              # every field ADES defines for it, in order
+ades.allowed_fields("optical", "submit")    # those a submission may have
+ades.allowed_fields("observatory")          # any element with fields
+```
+
+Both come from `adesmaster.xml`, so you do not need your own lists. For an
+element that ADES does not define, they raise `ValueError`.
+
+**`always_required_fields()` does not give everything that is required.**
+It leaves out a requirement that one of several fields can meet, such as
+the identifier. So an optical record with only these fields is invalid.
+
 ## Where things are in the file
 
 ```python
