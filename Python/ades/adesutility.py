@@ -466,6 +466,28 @@ def getSchemaViaXSLT(schemaxslt, master=adesmaster):
       lambda: XMLtoSchemaViaXSLT(readXML(master), readXML(schemaxslt)))
 
 
+def getSchemaTreeViaXSLT(schemaxslt, master=adesmaster):
+   """ getSchemaTreeViaXSLT(schemaxslt, master=adesmaster)
+
+       Returns the XSD, as an XML tree, that the XSLT file schemaxslt
+       builds from master.  getSchemaViaXSLT() makes its schema from the
+       same tree.  It is cached in the same way, per thread, and rebuilt
+       when either file changes.  Only read the tree; do not change it.
+   """
+   return _cachedSchema(
+      "xslt-tree", (schemaxslt, master),
+      lambda: transformViaXSLT(readXML(master), readXML(schemaxslt)))
+
+
+def getSchemaStamps(*paths):
+   """ getSchemaStamps(*paths) describes the state of the files in paths
+       and of the files they include or import.  The stamps are each
+       file's resolved path, modification time and size.  When the stamps
+       change, a cache built from these files is out of date.
+   """
+   return _fileStamps(_includedFiles(paths))
+
+
 def getSchema(schemafile):
    """ getSchema(schemafile)
 

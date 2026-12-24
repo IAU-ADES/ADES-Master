@@ -1,3 +1,14 @@
+17-Dec-2026 - Added convenience accessors (issue #103, step 4)
+       # record.designation(): permID, provID or artSat, and its field. A trkSub
+       #   is unique only inside its submission, so it cannot match across files
+       # record.position_kind() and position_fields(): ra/dec, or an offset pair,
+       #   by record type
+       # record.get_float(), get_decimal(), get_int(), get_time(): None if absent,
+       #   or ades.AdesError, with the line, if they cannot read or hold it
+       # ades.always_required_fields() and ades.allowed_fields(element, schema=None),
+       #   read from adesmaster.xml and from the submit and general schemas
+       # See doc/python-api.md
+
 17-Dec-2026 - Added `ades.validate_document()`, to validate ADES in memory (issue #103, step 3)
        # report = ades.validate_document(doc, "submit"), or with "general".  doc
        #   comes from ades.read(), or is anything that ades.read() takes
