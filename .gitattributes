@@ -1,0 +1,2 @@
+# Written by tests/regenerate_golden.py: GitHub collapses them in diffs
+tests/expected/golden/** linguist-generated=true

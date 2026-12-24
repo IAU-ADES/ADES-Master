@@ -1,0 +1,160 @@
+{
+    "ades": {
+        "@version": "2022",
+        "obsBlock": {
+            "obsContext": {
+                "observatory": {
+                    "mpcCode": "W84",
+                    "name": "Cerro Tololo - Blanco + DECam"
+                },
+                "submitter": {
+                    "name": "J. Moeyens",
+                    "institution": "B612 Asteroid Institute"
+                },
+                "observers": {
+                    "name": "D. E. Survey"
+                },
+                "measurers": {
+                    "name": [
+                        "J. Moeyens",
+                        "M. Juric",
+                        "S. Nelson",
+                        "A. Koumjian",
+                        "K. Kiker",
+                        "N. Tellis",
+                        "D. Veronese-Milin",
+                        "A. Posner",
+                        "E. Lu",
+                        "C. Fiaschetti",
+                        "D. Remy"
+                    ]
+                },
+                "telescope": {
+                    "name": "Blanco 4m",
+                    "design": "Reflector",
+                    "aperture": "4.0",
+                    "detector": "CCD"
+                },
+                "software": {
+                    "objectDetection": "Asteroid Discovery Analysis and Mapping + Tracklet-less Heliocentric Orbit Recovery (ADAM::THOR)"
+                },
+                "fundingSource": "WilliamBowes, McGregorGirand, Tito's Vodka, PRawls, SKraus, Yishan/KWong, SGalitsky, Google",
+                "comment": {
+                    "line": [
+                        "Discovery candidates found by members of the Asteroid Institute, a program of B612 Foundation,",
+                        "using the institute's ADAM::THOR discovery service running on Google Cloud."
+                    ]
+                }
+            },
+            "obsData": {
+                "optical": [
+                    {
+                        "trkSub": "f00360dc",
+                        "obsSubID": "c4d.410843.40.276",
+                        "mode": "CCD",
+                        "stn": "W84",
+                        "obsTime": "2015-02-17T01:02:53.575Z",
+                        "ra": "136.84242570",
+                        "dec": "-0.58304612",
+                        "rmsRA": "0.1316",
+                        "rmsDec": "0.1314",
+                        "astCat": "Gaia2",
+                        "mag": "23.28",
+                        "rmsMag": "0.19",
+                        "band": "r"
+                    },
+                    {
+                        "trkSub": "f00360dc",
+                        "obsSubID": "c4d.410893.40.236",
+                        "mode": "CCD",
+                        "stn": "W84",
+                        "obsTime": "2015-02-17T02:40:52.818Z",
+                        "ra": "136.82932923",
+                        "dec": "-0.57694198",
+                        "rmsRA": "0.2330",
+                        "rmsDec": "0.2337",
+                        "astCat": "Gaia2",
+                        "mag": "23.10",
+                        "rmsMag": "0.18",
+                        "band": "g"
+                    },
+                    {
+                        "trkSub": "f00360dc",
+                        "obsSubID": "c4d.410949.40.330",
+                        "mode": "CCD",
+                        "stn": "W84",
+                        "obsTime": "2015-02-17T04:43:26.622Z",
+                        "ra": "136.81285533",
+                        "dec": "-0.56943249",
+                        "rmsRA": "0.1597",
+                        "rmsDec": "0.1613",
+                        "astCat": "Gaia2",
+                        "mag": "23.27",
+                        "rmsMag": "0.14",
+                        "band": "g"
+                    },
+                    {
+                        "trkSub": "f00360dc",
+                        "obsSubID": "c4d.410999.40.375",
+                        "mode": "CCD",
+                        "stn": "W84",
+                        "obsTime": "2015-02-17T06:22:16.704Z",
+                        "ra": "136.79957333",
+                        "dec": "-0.56325920",
+                        "rmsRA": "0.0942",
+                        "rmsDec": "0.0975",
+                        "astCat": "Gaia2",
+                        "mag": "23.20",
+                        "rmsMag": "0.15",
+                        "band": "g"
+                    },
+                    {
+                        "trkSub": "f00360dc",
+                        "obsSubID": "c4d.411283.40.1062",
+                        "mode": "CCD",
+                        "stn": "W84",
+                        "obsTime": "2015-02-18T02:35:55.869Z",
+                        "ra": "136.64418176",
+                        "dec": "-0.48734882",
+                        "rmsRA": "0.0984",
+                        "rmsDec": "0.1006",
+                        "astCat": "Gaia2",
+                        "mag": "23.40",
+                        "rmsMag": "0.15",
+                        "band": "g"
+                    },
+                    {
+                        "trkSub": "f00360dc",
+                        "obsSubID": "c4d.411383.40.1174",
+                        "mode": "CCD",
+                        "stn": "W84",
+                        "obsTime": "2015-02-18T05:51:31.466Z",
+                        "ra": "136.61819972",
+                        "dec": "-0.47495945",
+                        "rmsRA": "0.1204",
+                        "rmsDec": "0.1225",
+                        "astCat": "Gaia2",
+                        "mag": "23.37",
+                        "rmsMag": "0.15",
+                        "band": "g"
+                    },
+                    {
+                        "trkSub": "f00360dc",
+                        "obsSubID": "c4d.411786.32.23",
+                        "mode": "CCD",
+                        "stn": "W84",
+                        "obsTime": "2015-02-19T05:49:04.463Z",
+                        "ra": "136.43564423",
+                        "dec": "-0.38339213",
+                        "rmsRA": "0.1347",
+                        "rmsDec": "0.1346",
+                        "astCat": "Gaia2",
+                        "mag": "23.23",
+                        "rmsMag": "0.16",
+                        "band": "g"
+                    }
+                ]
+            }
+        }
+    }
+}

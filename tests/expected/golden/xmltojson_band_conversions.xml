@@ -1,0 +1,77 @@
+{
+    "ades": {
+        "@version": "2017",
+        "obsBlock": {
+            "obsContext": {
+                "observatory": {
+                    "mpcCode": "XXX",
+                    "name": "testcase"
+                },
+                "submitter": {
+                    "name": "A. Stronomer",
+                    "institution": "University of Science"
+                },
+                "observers": {
+                    "name": "A. Stronomer"
+                },
+                "measurers": {
+                    "name": "A. Stronomer"
+                },
+                "telescope": {
+                    "aperture": "0.5",
+                    "design": "Reflector",
+                    "detector": "CCD"
+                }
+            },
+            "obsData": {
+                "optical": [
+                    {
+                        "trkSub": "A10TlFw",
+                        "mode": "CCD",
+                        "stn": "XXX",
+                        "obsTime": "2023-03-07T09:29:20.88Z",
+                        "ra": "256.566210",
+                        "dec": "-19.007690",
+                        "rmsRA": "0.136",
+                        "rmsDec": "0.136",
+                        "astCat": "Gaia2",
+                        "mag": "14.26",
+                        "rmsMag": "0.024",
+                        "band": "VR",
+                        "logSNR": "1.620"
+                    },
+                    {
+                        "trkSub": "A10TlFw",
+                        "mode": "CCD",
+                        "stn": "XXX",
+                        "obsTime": "2023-03-07T09:30:20.88Z",
+                        "ra": "257.566210",
+                        "dec": "-19.007690",
+                        "rmsRA": "0.136",
+                        "rmsDec": "0.136",
+                        "astCat": "Gaia2",
+                        "mag": "14.26",
+                        "rmsMag": "0.024",
+                        "band": "Rj",
+                        "logSNR": "1.620"
+                    },
+                    {
+                        "trkSub": "A10TlFw",
+                        "mode": "CCD",
+                        "stn": "XXX",
+                        "obsTime": "2023-03-07T09:33:28.07Z",
+                        "ra": "256.567400",
+                        "dec": "-19.007770",
+                        "rmsRA": "0.135",
+                        "rmsDec": "0.135",
+                        "astCat": "Gaia2",
+                        "mag": "14.14",
+                        "rmsMag": "0.021",
+                        "band": "Sg",
+                        "logSNR": "1.678"
+                    }
+                ]
+            }
+        }
+    }
+}

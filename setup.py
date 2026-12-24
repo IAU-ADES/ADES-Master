@@ -15,8 +15,10 @@ def manage_datadir(action):
     for path in [xml, xsd, xslt]:
         install_path = root / path.name
         if action == "create":
-            if install_path.exists(): # check if directory exists; False if the path does not exist
-                continue
+            # replace the copy on every build, so that a change to
+            # adesmaster.xml or an xslt gets into the installed package
+            if install_path.exists():
+                shutil.rmtree(install_path)
             shutil.copytree(path.absolute(), install_path)
         elif action == "delete":
             if install_path.exists():
