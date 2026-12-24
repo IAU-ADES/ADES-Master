@@ -1,3 +1,19 @@
+17-Dec-2026 - Added `ades.read()`, to read ADES XML or PSV in memory (issue #103, step 2)
+       # doc = ades.read(source) takes the document as str or bytes, a pathlib.Path,
+       #   or a binary file object
+       # read() finds XML or PSV from the first character that is not blank ('<' or '#');
+       #   or set it with format=
+       # doc.records() gives each observation, with its type, its fields as strings,
+       #   its obsContext, and its place in the file ("line 12" in PSV)
+       # read() reads bytes and files as UTF-8, or as UTF-16/UTF-32 with a byte-order
+       #   mark; use encoding= for any other encoding
+       # read() reads XML without DTDs, entities or network access, and refuses a DOCTYPE
+       # read() refuses PSV that would lose data: a field named twice in a keyword header,
+       #   or a keyword header with no data rows
+       # If read() cannot read a file, it raises ades.AdesError, with the line
+       # Reading does not validate: see doc/python-api.md
+       # The command-line tools are unchanged
+
 17-Dec-2026 - Made the package safe to call as a library (issue #103, step 1)
        # Requires Python 3.9 or later
        # Bad input raises ades.AdesError (a RuntimeError), which gives the line

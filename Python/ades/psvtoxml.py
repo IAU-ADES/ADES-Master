@@ -245,20 +245,42 @@ class PSVParser(object):
        ades.AdesError.  Its line attribute is the number of the PSV line
        with the error.
 
-       PSVParser refuses a keyword header that names a field twice,
-       because one value would overwrite the other (issue #106).
+       If sourceMap is a dict, the parser records elements of the tree in
+       it, each mapped to the PSV line it came from.  It records the root,
+       the obsBlock and obsContext elements and their contents, and every
+       record.  It does not record the fields of a record: they use the
+       line of the record.
+
+       If headerLines is a dict, the parser maps every record in it to the
+       line of the keyword header that names its fields.
+
+       The parser always refuses a keyword header that names a field
+       twice: one value would overwrite the other (issue #106).
+
+       With strict, the parser also refuses a keyword header with no data
+       rows at the end of the file.  Without strict, it drops that header.
+       psvtoxml does not use strict, so that its behaviour stays the same.
    """
 
-   def __init__(self):
+   def __init__(self, sourceMap=None, headerLines=None, strict=False):
+      self.sourceMap = sourceMap
+      self.headerLines = headerLines
+      self.strict = strict
+      self._reset()
+
+   def _reset(self):
       self.state = EMPTY_STATE
       self.stack = None          # ElementStack, created from the version line
       self.headerType = None     # record type of the current keyword header
       self.headerVals = []       # field names of the current keyword header
+      self.headerLine = None     # line of the current keyword header
       self.lineNumber = 0
 
    def feed(self, line):
       """ feed(line) parses the next line of the PSV file """
       self.lineNumber += 1
+      if self.stack is not None:
+         self.stack.line = self.lineNumber
       try:
          self._parse(line)
       except AdesError as e:
@@ -277,8 +299,10 @@ class PSVParser(object):
       """ finish() returns the XML tree and resets the parser """
       if self.stack is None:
          raise AdesError("PSV file is empty; " + VERSION_LINE_MESSAGE)
+      if self.strict and self.state in (FIRST_DATA_STATE, FIRST_OBSDATA_STATE):
+         raise AdesError("keyword header has no data rows", line=self.headerLine)
       treeTop = self.stack.takeTreeAndClear()
-      self.__init__()
+      self._reset()
       return treeTop
 
    def _parse(self, line):
@@ -306,6 +330,10 @@ class PSVParser(object):
          version_id = ''.join(l[1].split())
          # root node has no text or tail and one attribute
          self.stack = adesutility.ElementStack('ades', None, {'version': version_id})
+         if self.sourceMap is not None:
+            self.stack.sourceMap = self.sourceMap
+            self.stack.line = self.lineNumber
+            self.stack._noteSource(self.stack.elementStack[0])
          return
 
       record = parsedLine[0]
@@ -317,6 +345,7 @@ class PSVParser(object):
          if twice:
             raise AdesError("keyword header names a field more than once: "
                             + ", ".join(twice))
+         self.headerLine = self.lineNumber
       self.state = action(self, self.state, nextState, record, fields)
 
 
@@ -498,6 +527,8 @@ def dataAction(parser, state, nextState, record, fields, action=adesutility.Elem
    # open element of headerType using action argument
    #
    action(parser.stack, parser.headerType)
+   if parser.headerLines is not None:
+      parser.headerLines[parser.stack.elementStack[-1]] = parser.headerLine
 
    #
    # add elements in right order for headerType
