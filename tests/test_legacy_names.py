@@ -64,3 +64,30 @@ def test_validators_keep_their_imports():
     assert validate.validate_schema is valutility.validate_schema
     for module in (valsubmit, valgeneral, valall, validate):
         assert module.validate_xml_declaration is valutility.validate_xml_declaration
+
+
+def test_xmltopsv_functions_print_what_xmltopsv_writes(tmp_path):
+    import io
+    from ades import adesutility, xmltopsv
+    for name in ("obs.xml", "obs_v2022.xml", "319.xml"):
+        out = tmp_path / (name + ".psv")
+        xmltopsv.xmltopsv(str(INPUT / name), str(out))
+        xmltopsv.encodedout = io.StringIO()
+        try:
+            xmltopsv.processAdesElement(adesutility.readXML(str(INPUT / name)).getroot())
+            assert xmltopsv.encodedout.getvalue() == out.read_text(encoding="utf-8"), name
+        finally:
+            xmltopsv.encodedout = None
+
+
+def test_xmltopsv_keeps_its_tables():
+    from ades import adesutility, xmltopsv
+    (allowed, required, formats) = adesutility.getAdesTables()
+    assert xmltopsv.allowedElementDict == allowed
+    assert xmltopsv.requiredElementDict == required
+    assert xmltopsv.psvFormatDict == formats
+    assert xmltopsv.allowedObsDataSet == set(allowed["obsData"])
+    assert xmltopsv.allowedObsBlockSet == set(allowed["obsBlock"])
+    assert xmltopsv.allowedAdesSet == set(allowed["ades"])
+    assert xmltopsv.setFromElementDictList("ades") == set(allowed["ades"])
+    assert xmltopsv.applyPaddingAndJustification is adesutility.applyPaddingAndJustification

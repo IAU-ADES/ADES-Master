@@ -40,6 +40,7 @@ from __future__ import unicode_literals
 # XML utilities
 #-------------------------------------------------------------------
 from ades.xmlutility import readXML
+from ades.xmlutility import serializeXML
 from ades.xmlutility import XMLtoXSLT
 from ades.xmlutility import transformViaXSLT
 from ades.xmlutility import transformFileViaXSLT
