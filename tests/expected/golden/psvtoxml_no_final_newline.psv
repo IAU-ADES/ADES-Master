@@ -141,7 +141,7 @@
         <rmsCorr>-0.086</rmsCorr>
         <astCat>Gaia3E</astCat>
         <shapeOcc>0</shapeOcc>
-        <remarks>StarUncert 0.00030, 0.00021; Fit e5</remarks>
+        <remarks>StarUncert 0.00030, 0.00021; Fit e5;</remarks>
       </occultation>
     </obsData>
   </obsBlock>

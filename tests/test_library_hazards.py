@@ -104,10 +104,12 @@ def test_psvtoxml_bom_is_rejected(tmp_path):
     assert "first line of PSV must specify version" in result.stdout
 
 
-def test_psvtoxml_duplicate_header_field_is_accepted(tmp_path):
-    """psvtoxml merges a repeated header field, with no warning (current behaviour)"""
-    assert _psvtoxml_cli(BAD_DIR / "dup_field.psv", tmp_path).returncode == 0
-    assert (tmp_path / "out.xml").read_text().count("<stn>") == 2
+def test_psvtoxml_duplicate_header_field_is_refused(tmp_path):
+    """Before, psvtoxml kept only the second value (issue #106)"""
+    result = _psvtoxml_cli(BAD_DIR / "dup_field.psv", tmp_path)
+    assert result.returncode != 0
+    assert "line 19: keyword header names a field more than once: stn" in result.stdout
+    assert not (tmp_path / "out.xml").exists()
 
 
 def test_psvtoxml_truncated_row_is_accepted(tmp_path):
@@ -115,7 +117,6 @@ def test_psvtoxml_truncated_row_is_accepted(tmp_path):
     assert _psvtoxml_cli(BAD_DIR / "truncated.psv", tmp_path).returncode == 0
 
 
-@known_defect(AssertionError, "psvtoxml crashes with a NameError traceback on these files")
 @pytest.mark.parametrize("name", ["empty.psv", "too_many_fields.psv"])
 def test_psvtoxml_bad_input_reports_a_message(name, tmp_path):
     result = _psvtoxml_cli(BAD_DIR / name, tmp_path)
@@ -123,10 +124,27 @@ def test_psvtoxml_bad_input_reports_a_message(name, tmp_path):
     assert "Traceback" not in result.stderr, result.stderr
 
 
-@known_defect(AssertionError, "psvtoxml drops the last character of a last line without a newline")
 def test_psvtoxml_keeps_the_last_character_without_a_final_newline(tmp_path):
     source = INPUT_DIR / "no_final_newline.psv"
     assert not source.read_bytes().endswith(b"\n")
     psvtoxml.psvtoxml(str(source), str(tmp_path / "out.xml"))
     assert b"<remarks>StarUncert 0.00030, 0.00021; Fit e5;</remarks>" \
         in (tmp_path / "out.xml").read_bytes()
+
+
+@pytest.mark.parametrize("line, message", [
+    ("#", "'#' line has no element name"),
+    ("# 123bad", "Invalid tag name '123bad'"),
+    ("!", "'!' line has no element name"),
+    ("! mpc:Code F51", "Invalid tag name 'mpc:Code'"),
+    ("! name A\x01B", "XML compatible"),
+    ("1 | 2", "ILLEGAL state"),
+])
+def test_psvtoxml_malformed_line(line, message, tmp_path):
+    """Each malformed line gives an error with its line number"""
+    psv = tmp_path / "in.psv"
+    psv.write_text("# version=2022\n# observatory\n! mpcCode F51\n" + line + "\n", encoding="utf-8")
+    result = _psvtoxml_cli(psv, tmp_path)
+    assert result.returncode != 0
+    assert "Traceback" not in result.stderr, result.stderr
+    assert "line 4: " in result.stdout and message in result.stdout

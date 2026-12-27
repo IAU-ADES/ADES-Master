@@ -1,3 +1,22 @@
+17-Dec-2026 - Fixes to psvtoxml, xmltompc80col and mpc80coltoxml (issue #103, step 1)
+       # psvtoxml: each error names its line ("line 20: Record Mismatch: ...").
+       #   psvtoxml now reports an empty file, a row with too many fields and a
+       #   malformed line clearly, with exit code 255.  Before, it crashed (exit code 1)
+       # psvtoxml: a last line without a newline keeps its last character.  Before,
+       #   psvtoxml dropped it ("Fit e5;" became "Fit e5")
+       # psvtoxml: refuses a keyword header that names a field twice, with exit code
+       #   255 and no output file.  Before, it kept only the second value (issue #106)
+       # xmltompc80col: packs a provID in the pre-1925 form, such as A861 EA
+       #   (1861 EA), by its real year, as I61E00A.  Before, it failed with
+       #   "invalid provID" (issue #100).  mpc80coltoxml now unpacks I61E00A as
+       #   A861 EA, the MPC's form for a year before 1925.  Before, it wrote 1861 EA
+       # xmltompc80col: a radar line's ref is now packed, as in optical lines.
+       #   Before, it was written as given, so the receiver moved out of its columns
+       # xmltompc80col: a roving observer's altitude (pos3) is now rounded to whole
+       #   metres, so it fits its 5 columns.  An altitude that does not fit is an error
+       # xmltompc80col: a radar com other than 0 or 1 is now a clear error, not a crash
+       # Command-line names, arguments and outputs do not change otherwise
+
 30-Sep-2026 - Added `--report-all-errors` option to the validation tools
        # List every schema error with its line number instead of stopping at the first one
        # Applies to `valgeneral`, `valall`, `valsubmit`, `validate` and `valades`
