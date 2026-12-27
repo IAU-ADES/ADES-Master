@@ -60,7 +60,11 @@ from ades.xmlutility import ElementStack
 #-------------------------------------------------------------------
 
 
+from ades._serial import serialized
+
 from collections import OrderedDict  # to do list duplicate removal
+import functools
+import threading
 
 import io # io.open works in python 2 and 3 the same way
 import os
@@ -129,8 +133,7 @@ def makeADESElement(tag, elements):
 
        Each element in elements must have a unique tag.
    """
-   global allowedElementDict
-   global requiredElementDict
+   (allowedElementDict, requiredElementDict, psvFormatDict) = getAdesTables()
    #
    # make a dictionary indexed by element tags in elements 
    #
@@ -168,8 +171,8 @@ def makeADESElement(tag, elements):
 #-------------------------------------------------------------------
 # ADES table utilities
 #
-#   readAdesTables() is called as part of import.  
-#   getAdesTables() returns the generated tables
+#   getAdesTables() returns the generated tables.  The first call
+#   reads them, with readAdesTables().
 #
 #-------------------------------------------------------------------
 
@@ -331,15 +334,40 @@ def readAdesTables():
    #  print ( item, ': ', requiredElementDict[item])
 
 
+@serialized
+@functools.lru_cache(maxsize=None)
 def getAdesTables():
    """ getAdesTables()
-       returns the tables initialized by readAdesTables on import
+       returns the tables.  The first call reads them from adesmaster.xml
    """
+   readAdesTables()
    global allowedElementDict
    global requiredElementDict
    global psvFormatDict
 
    return (allowedElementDict, requiredElementDict, psvFormatDict)
+
+
+TABLES = ('allowedElementDict', 'requiredElementDict', 'psvFormatDict')
+
+def __getattr__(name):
+   """ loads the tables when code first uses one, for example adesutility.allowedElementDict """
+   if name in TABLES:
+      return getAdesTables()[TABLES.index(name)]
+   raise AttributeError("module " + repr(__name__) + " has no attribute " + repr(name))
+
+
+def getSchema(name):
+   """ getSchema(name)
+       returns the schema that schemaxslts[name] builds from adesmaster.xml.
+       Each thread builds it once.  lxml keeps the errors of the last
+       validation on the schema, so threads must not share one.
+   """
+   return _buildSchema(name, threading.get_ident())
+
+@functools.lru_cache(maxsize=64)
+def _buildSchema(name, thread):
+   return XMLtoSchemaViaXSLT(readXML(adesmaster), readXML(schemaxslts[name]))
 
 #
 # PSV formatting routine
@@ -442,8 +470,3 @@ def applyPaddingAndJustification(s, l, jtype, dpos=0):
 
    else:
       raise RuntimeError ("Illegal justification string " + jtype)
-
-#
-# initialize by reading tables
-#
-readAdesTables();  

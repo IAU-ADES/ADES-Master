@@ -19,7 +19,8 @@ import sys
 import argparse
 
 from ades import adesutility
-from ades.valutility import validate_xslt, validate_xml_declaration
+from ades.valutility import run_validator
+from ades.valutility import validate_xslt, validate_xml_declaration  # noqa: F401 (kept for outside code)
 from ades import convertutility
 
 #
@@ -33,7 +34,14 @@ from ades import convertutility
 #
 # adesmaster.xml is the master xml file describing the format
 #
-def valgeneral(xmlfile, all_errors=False):
+def valgeneral(xmlfile, all_errors=False, report=True):
+  """ valgeneral(xmlfile, all_errors=False, report=True)
+
+      Validates xmlfile against the general schema and returns a
+      valutility.ValidationResult (ok, errors, schemas).  With report=True,
+      it also prints the report and writes it to valgeneral.file in the current
+      directory.  all_errors reports every error, not only the first.
+  """
   masterfile = adesutility.adesmaster
   
   #
@@ -46,17 +54,9 @@ def valgeneral(xmlfile, all_errors=False):
   #    generalxsd.xslt      generalhumanxsd.xslt   -- both
   #
   #
-  #
-  # read in file to be validataed
-  #
-  candidate = adesutility.readXML(xmlfile)
-  #
-  # validate against general schemaxslt files
-  # 
-  with open("valgeneral.file", "w") as out:
-    validate_xml_declaration(xmlfile, out)
-    validate_xslt("general", adesutility.schemaxslts['general'], candidate, out, all_errors)
-  
+  schemas = {"general": adesutility.getSchema("general")}
+  return run_validator(xmlfile, schemas, "valgeneral.file" if report else None, all_errors)
+
 def main():
   # construct argument parser for a validation tool (input only)
   parser = convertutility.validation_parser(

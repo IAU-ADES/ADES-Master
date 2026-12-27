@@ -27,7 +27,8 @@ import sys
 import argparse
 
 from ades import adesutility
-from ades.valutility import validate_schema, validate_xml_declaration
+from ades.valutility import run_validator
+from ades.valutility import validate_schema, validate_xml_declaration  # noqa: F401 (kept for outside code)
 from ades import convertutility
 
 #
@@ -36,21 +37,16 @@ from ades import convertutility
 #schemaxml = lxml.etree.parse(sys.argv[1])
 #schema  = lxml.etree.XMLSchema(schemaxml)
 
-def validate(schemafile, xmlfile, all_errors=False):
-    results = {}
+def validate(schemafile, xmlfile, all_errors=False, report=True):
+    """ validate(schemafile, xmlfile, all_errors=False, report=True)
 
-    #
-    # Read in the xml file
-    #
-    #candidate = lxml.etree.parse(sys.argv[2])
-    candidate = readXML(xmlfile)
-    
-    schemaxml = readXML(schemafile)
-    schema  = XMLtoSchema(schemaxml)
-
-    with open("validate.file", "w") as out:
-        validate_xml_declaration(xmlfile, out)
-        validate_schema(schemafile, schema, candidate, out, all_errors)
+        Validates xmlfile against the XSD file schemafile and returns a
+        valutility.ValidationResult (ok, errors, schemas).  With report=True,
+        it also prints the report and writes it to validate.file in the current
+        directory.  all_errors reports every error, not only the first.
+    """
+    schemas = {schemafile: XMLtoSchema(readXML(schemafile))}
+    return run_validator(xmlfile, schemas, "validate.file" if report else None, all_errors)
     
 def main():
     # construct argument parser for a validation tool (input only)

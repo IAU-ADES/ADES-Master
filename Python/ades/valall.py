@@ -19,7 +19,8 @@ import sys
 import argparse
 
 from ades import adesutility
-from ades.valutility import validate_xslts, validate_xml_declaration
+from ades.valutility import run_validator
+from ades.valutility import validate_xslts, validate_xml_declaration  # noqa: F401 (kept for outside code)
 from ades import convertutility
 
 #
@@ -34,7 +35,14 @@ from ades import convertutility
 # adesmaster.xml is the master xml file describing the format
 #
 
-def valall(xmlfile, all_errors=False):
+def valall(xmlfile, all_errors=False, report=True):
+  """ valall(xmlfile, all_errors=False, report=True)
+
+      Validates xmlfile against all the schemas and returns a
+      valutility.ValidationResult (ok, errors, schemas).  With report=True,
+      it also prints the report and writes it to valall.file in the current
+      directory.  all_errors reports every error, not only the first.
+  """
   #
   # Six xsd schemas are built, in pairs designed to be favored
   # for machine reading and human reading.  Both items in a pair
@@ -45,17 +53,8 @@ def valall(xmlfile, all_errors=False):
   #    generalxsd.xslt      generalhumanxsd.xslt   -- both
   #
   #
-  schemaxslts = adesutility.schemaxslts
-  #
-  # read in file to be validataed
-  #
-  candidate = adesutility.readXML(xmlfile)
-  #
-  # validate against all schemaxslt files
-  # 
-  with open("valall.file", "w") as out:
-    validate_xml_declaration(xmlfile, out)
-    validate_xslts(adesutility.schemaxslts, candidate, out, all_errors)
+  schemas = {name: adesutility.getSchema(name) for name in adesutility.schemaxslts}
+  return run_validator(xmlfile, schemas, "valall.file" if report else None, all_errors)
 
 def main():
   # construct argument parser for a validation tool (input only)

@@ -8,6 +8,7 @@ dependencies = [
     "pyyaml"
 ]
 readme = "README.txt"
+requires-python = ">=3.9"
 
 [project.scripts]
 "jsontoxml.py" = "ades.jsontoxml:main"
