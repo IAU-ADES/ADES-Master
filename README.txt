@@ -1,3 +1,10 @@
+18-Dec-2026 - Package hygiene.  Every module, function, command and data file is where it was
+       # Semantic versioning from 1.0.0: see VERSIONING.md
+       # iau-ades no longer installs json5 and pyyaml, which it never used.  Code that
+       #   imports them must now list them in its own dependencies
+       # Added ades.__version__, ades.__all__, py.typed and package metadata
+       # Removed the Python 2 `from __future__` imports
+
 18-Dec-2026 - Added obs80 output in memory.  See doc/python-api.md
        # doc.to_obs80() returns the text that xmltompc80col writes, and
        #   record.obs80_lines() the lines of one record.  They raise ades.AdesError,

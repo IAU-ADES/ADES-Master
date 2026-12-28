@@ -326,6 +326,26 @@ The command-line tools keep their behaviour, because scripts depend on it.
 | A comment inside a value | written whole | cut at the comment |
 | An `obsBlock` with no records, after one with records | the earlier records written once | written again |
 
+## Public API and stability
+
+The supported library API is the list of names in `ades.__all__`:
+
+| Name | What it is |
+|---|---|
+| `read()` | read XML or PSV into an `AdesDocument` |
+| `validate_document()` | validate a document, giving a `ValidationReport` of `Issue`s |
+| `AdesDocument`, `Record`, `ObsContext`, `Source`, `ObjectId` | a document and its parts |
+| `Issue`, `ValidationReport` | the results of validating |
+| `checks` | the module of checks beyond the standard |
+| `AdesError` | raised for a document that cannot be read or written |
+| `always_required_fields()`, `allowed_fields()` | field lists from `adesmaster.xml` |
+| `__version__` | the package's version (`"unknown"` in a checkout that was never built) |
+
+These are also supported: the command-line tools, the existing functions of
+their modules (such as `psvtoxml.psvtoxml()`), and `opticalLines()` and
+`radarLines()` of `ades.obs80writer`.
+Everything else can change in any release. See `VERSIONING.md`.
+
 ## Threads and large files
 
 Separate calls can run at the same time in different threads. Use each
