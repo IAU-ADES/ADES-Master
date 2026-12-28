@@ -1,3 +1,11 @@
+17-Dec-2026 - Added `ades.read()`, to read ADES XML or PSV in memory (issue #103, step 2)
+       # doc = ades.read(source) takes str, bytes, a pathlib.Path or a binary file object
+       # doc.records() gives each observation: its fields as strings, its obsContext and
+       #   its line in the file.  See doc/python-api.md
+       # It raises ades.AdesError, with the line, for a file that it cannot read without
+       #   losing data
+       # The command-line tools are unchanged
+
 17-Dec-2026 - Made the package safe to call as a library (issue #103, step 1)
        # The output of the commands does not change
        # Requires Python 3.9 or later
