@@ -1,3 +1,11 @@
+18-Dec-2026 - Added obs80 output in memory.  See doc/python-api.md
+       # doc.to_obs80() returns the text that xmltompc80col writes, and
+       #   record.obs80_lines() the lines of one record.  They raise ades.AdesError,
+       #   with the line, for a record that obs80 cannot hold
+       # ades.obs80writer.opticalLines(fields) and radarLines(fields) make the lines
+       #   from a dict of fields
+       # xmltompc80col calls can now run in parallel threads.  Its output is unchanged
+
 17-Dec-2026 - Added writing in memory (issue #103, step 5).  See doc/python-api.md
        # doc.to_xml() and doc.to_psv() return the text that psvtoxml and xmltopsv write.
        #   to_psv() raises ades.AdesError, with the line, for what PSV cannot hold
