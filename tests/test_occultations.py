@@ -4,7 +4,7 @@ Test occultations
 
 #Import global
 import os
-import subprocess
+from script_runner import run_script
 
 #Test conversion from psv to xml
 def test_psv_to_xml():
@@ -12,7 +12,7 @@ def test_psv_to_xml():
     xmlfile = "output/319.xml"
     if os.path.exists(xmlfile):
         os.remove(xmlfile)
-    subprocess.run("psvtoxml.py "+psvfile+" "+xmlfile,shell=True)
+    run_script("psvtoxml.py", psvfile, xmlfile)
     assert(os.path.exists(xmlfile) and os.stat(xmlfile).st_size != 0)
     
 #Test conversion from xml to obs80
@@ -21,5 +21,5 @@ def test_xml_to_obs80():
     obsfile = "output/319.obs"
     if os.path.exists(obsfile):
         os.remove(obsfile)
-    subprocess.run("xmltompc80col.py "+xmlfile+" "+obsfile,shell=True)
+    run_script("xmltompc80col.py", xmlfile, obsfile)
     assert(os.path.exists(obsfile) and (os.stat(obsfile).st_size != 0 and os.stat(obsfile).st_size > 1190))

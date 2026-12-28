@@ -1,0 +1,44 @@
+{
+    "ades": {
+        "@version": "2022",
+        "obsBlock": {
+            "obsContext": {
+                "observatory": {
+                    "mpcCode": "275"
+                },
+                "submitter": {
+                    "name": "D. Herald, 3 Lupin Pl., Murrumbateman, NSW, 2582, Australia"
+                },
+                "measurers": {
+                    "name": [
+                        "D. Herald",
+                        "N. Carlson",
+                        "E. Frappa",
+                        "D. Gault",
+                        "B. Giacchini",
+                        "T. Hayamizu",
+                        "S. Kerr",
+                        "J. Moore"
+                    ]
+                },
+                "observers": {
+                    "name": [
+                        "S. Alonso",
+                        "J. Bradshaw",
+                        "J. Broughton",
+                        "F. Casarramona",
+                        "A. Castillo",
+                        "V. Dekert",
+                        "J. Delgado",
+                        "P. Escamilla",
+                        "R. Farfan",
+                        "J. Fernandez",
+                        "J. Flores",
+                        "R. Goncalves",
+                        "H. Hamanowa",
+                        "K. Kitazaki",
+                        "J. Madiedo",
+                        "J. Maestre",
+                        "J. Marti",
+                        "S. Moral",
+                        "

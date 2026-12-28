@@ -4,10 +4,10 @@ Test conversion from psv to xml
 
 #Import global
 import os
-import subprocess
 import sys
 
 from ades import xmltopsv
+from script_runner import run_script
 
 #Testing main
 def test_psv_to_xml_conversion():
@@ -15,7 +15,7 @@ def test_psv_to_xml_conversion():
     psv_outfile = "output/obs.psv"
     if os.path.exists(psv_outfile):
         os.remove(psv_outfile)
-    subprocess.run("xmltopsv.py "+xml_infile+" "+psv_outfile,shell=True)       
+    run_script("xmltopsv.py", xml_infile, psv_outfile)
     assert(os.path.exists(psv_outfile) and os.stat(psv_outfile).st_size != 0)
 
 #Testing routine call

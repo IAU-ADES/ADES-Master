@@ -2,6 +2,8 @@ import pytest
 import subprocess
 import os
 
+from script_runner import run_script, script
+
 master_dir =  os.path.dirname(os.path.dirname(__file__))
 test_dir = os.path.join(master_dir, "tests")
 input_dir = os.path.join(test_dir, "input")
@@ -21,7 +23,7 @@ def test_pipe_executables(executable, in_filename, out_filename):
     in_path = os.path.join(input_dir, in_filename)
     out_path = os.path.join(output_dir, out_filename)
     with open(in_path, "rb") as in_file, open(out_path, "w") as out_file:
-        p = subprocess.run(executable, input=in_file.read(), stdout=out_file)
+        p = run_script(executable, input=in_file.read(), stdout=out_file)
     
     assert(os.path.exists(out_path) and os.stat(out_path).st_size != 0)
 
@@ -37,7 +39,7 @@ validation = [
 def test_pipe_validation(executable, in_filename, args):
     in_path = os.path.join(input_dir, in_filename)
     with open(in_path, "rb") as in_file:
-        p = subprocess.Popen([executable] + args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p = subprocess.Popen([script(executable)] + args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         out, err = p.communicate(input=in_file.read())
 
     assert(b'is OK' in out and err == b'')

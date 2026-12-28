@@ -1,0 +1,29 @@
+# version=2022
+# observatory
+! mpcCode X05
+! name Vera C. Rubin Observatory
+# submitter
+! name V. Rubin PreopsLSSTCam
+! institution Vera C. Rubin Observatory
+# measurers
+! name P. H. Bernardinelli
+! name A. Heinze
+! name M. Juric
+! name J. Kurlander
+! name J. Moeyens
+# telescope
+! design Modified Paul-Baker
+! aperture 8.4
+! detector CCD
+! fRatio 1.234
+! pixelScale 0.2
+# software
+! astrometry astrometry LSST Science Pipelines
+! photometry LSST Science Pipelines
+! objectDetection heliolincx
+# fundingSource National Science Foundation; Department of Energy
+# comment
+! line line ADES generated and submitted using B612 Asteroid Institute ADAM mpcq
+provID     |mode|stn |obsTime                 |ra          |dec         |rmsRA  |rmsDec |astCat|mag   |rmsMag|band|photCat|obsSubID
+A899 CA    | CCD|X05 |2025-04-22T02:38:05.222Z|187.572904  | +6.924455  |0.027  |0.034  | Gaia3|21.209|0.029 |  Li|  Gaia3| LSST-AP-DS-NNNNNNNNNNNNNNNNNNNN
+A899 CA    | CCD|X05 |2025-04-22T02:41:45.334Z|187.572460  | +6.924549  |0.027  |0.034  | Gaia3|21.213|0.029 |  Li|  Gaia3|LSST-DP1-DS-NNNNNNNNNNNNNNNNNNNN

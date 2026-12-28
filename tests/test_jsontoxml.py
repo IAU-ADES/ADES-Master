@@ -4,7 +4,7 @@ Test json2xml conversion routine
 
 # Import global
 import os, sys
-import subprocess
+from script_runner import run_script
 
 # Define useful paths (for import & subprocess)
 master_dir =  os.path.dirname(os.path.dirname(__file__))
@@ -22,7 +22,7 @@ def test_json2xml_A():
     xmlfile = os.path.join(test_dir, "output/319.xml")
     if os.path.exists(xmlfile):
         os.remove(xmlfile)
-    subprocess.run(f"{j2x_py} {jsonfile} {xmlfile}",shell=True)
+    run_script(j2x_py, jsonfile, xmlfile)
     assert(os.path.exists(xmlfile) and os.stat(xmlfile).st_size != 0)
 
 def test_json2xml_B():
@@ -36,8 +36,8 @@ def test_json2xml_B():
         os.remove(jsonfile2)
 
     #Do the roundtrip conversion
-    subprocess.run(f"{j2x_py} {jsonfile} {xmlfile}",shell=True)
-    subprocess.run(f"{x2j_py} {xmlfile} {jsonfile2}",shell=True)
+    run_script(j2x_py, jsonfile, xmlfile)
+    run_script(x2j_py, xmlfile, jsonfile2)
     # Check that the output files exist and are not empty
     assert(os.path.exists(xmlfile) and os.stat(xmlfile).st_size != 0)
     assert(os.path.exists(jsonfile2) and os.stat(jsonfile2).st_size != 0)

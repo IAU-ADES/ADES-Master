@@ -1,0 +1,37 @@
+# version=2017
+# observatory
+! mpcCode V00
+! name Bok NEO Survey
+# submitter
+! name E. J. Christensen
+# observers
+! name R. A. Mastaler
+# measurers
+! name M. J. Brucker
+! name C. E. Woodward
+! name D. Fay
+! name J. B. Fazekas
+! name D. C. Fuls
+! name A. R. Gibbs
+! name H. Groeller
+! name J. K. Hogan
+! name R. A. Kowalski
+! name S. M. Larson
+! name C. Lejoly
+! name G. J. Leonard
+! name R. A. Mastaler
+! name R. S. McMillan
+! name D. Rankin
+! name R. L. Seaman
+! name A. Serrano
+! name F. C. Shelly
+! name K. W. Wierzchos
+# telescope
+! design reflector
+! aperture 2.25
+! detector 4x4K mosaic CCD
+trkSub |mode|stn |obsTime                 |ra          |dec         |rmsCorr|astCat|mag  |rmsMag|band|photCat|logSNR|rmsFit|nStars
+K23X07X| CCD|V00 |2024-01-18T07:05:16.287Z|106.650255  | 33.756980  |-0.0431| Gaia2|19.01|0.262 |   G|  Gaia2|1.698 |0.102 | 11634
+K23X07X| CCD|V00 |2024-01-18T07:18:30.922Z|106.687635  | 33.768420  |-0.0570| Gaia2|19.00|0.257 |   G|  Gaia2|1.676 |0.093 | 11660
+K23X07X| CCD|V00 |2024-01-18T07:27:18.921Z|106.712385  | 33.775960  |-0.0718| Gaia2|19.17|0.255 |   G|  Gaia2|1.788 |0.088 | 11609
+K23X07X| CCD|V00 |2024-01-18T07:36:08.173Z|106.737360  | 33.783530  |-0.0751| Gaia2|18.99|0.254 |   G|  Gaia2|1.840 |0.097 | 11663
