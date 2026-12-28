@@ -9,6 +9,8 @@ from __future__ import unicode_literals
 # end of __future__ imports
 #
 
+import decimal
+
 from ades import adesutility
 from ades import packUtil
 from ades import sexVals
@@ -152,6 +154,18 @@ bandconv = {
 }
 
 
+def _altitude(pos3):
+    """A WGS84 altitude in whole metres, in the 5 columns that obs80 has for it"""
+    try:
+        metres = int(decimal.Decimal(pos3).quantize(1, decimal.ROUND_HALF_UP))
+    except (decimal.InvalidOperation, ValueError):
+        metres = None
+    if metres is None or len(str(metres)) > 5:
+        raise RuntimeError("pos3 {!r} is not an altitude that fits the 5 columns of an obs80 "
+                           "roving observer line".format(pos3))
+    return "{:>5d}".format(metres)
+
+
 def printOpticalLine(item):
     """printOpticalLine decodes and prints an optical element
     Input:
@@ -259,7 +273,7 @@ def printOpticalLine(item):
         if item["sys"] == "WGS84":
             pos1 = adesutility.applyPaddingAndJustification(item["pos1"], 11, "D", 4)[0]
             pos2 = adesutility.applyPaddingAndJustification(item["pos2"], 11, "D", 4)[0]
-            pos3 = "{0:>5s}".format(item["pos3"]) + " "
+            pos3 = _altitude(item["pos3"]) + " "
             pos1 = pos1[0:11]
             pos2 = pos2[0:11]
             sline = (
@@ -382,10 +396,9 @@ def printRadarLine(item):
     frq = frq[0:5] + frq[6:]  # remove '.'
 
     scval = hasKeyOrVal(item, "com", "0")  # no good default
-    if scval == "0":
-        sc = "S"
-    if scval == "1":
-        sc = "C"
+    if scval not in ("0", "1"):
+        raise RuntimeError("invalid com {!r} for obs80: must be 0 or 1".format(scval))
+    sc = "S" if scval == "0" else "C"
     # first radar line
     # sline =  packedID + disc + notes + code + \
     #         sexDate + sexRa + sexDecl + \
@@ -401,7 +414,7 @@ def printRadarLine(item):
         + frq
         + item["trx"]
         + " "
-        + item["ref"]
+        + packedref
         + item["rcv"]
     )
     print(sline, file=encodedout)
@@ -418,7 +431,7 @@ def printRadarLine(item):
         + "      "
         + item["trx"]
         + " "
-        + item["ref"]
+        + packedref
         + item["rcv"]
     )
     print(sline, file=encodedout)

@@ -95,6 +95,14 @@ DATA_STATE = 'DataState'                    # outside obsBLock
 #
 allAlpha = re.compile("^[A-Za-z_]*$")
 
+def headerFields(l):
+    """ returns [<name>, <rest of line>] for a '#' or '!' header line l """
+    fields = l[1:].split(None, 1)
+    if not fields:
+       raise RuntimeError("'" + l[:1] + "' line has no element name")
+    return fields
+
+
 def parsePSVLine(line):
     """ parsePSVLine classifies the PSV lines into 
           blank line:
@@ -114,10 +122,10 @@ def parsePSVLine(line):
        return None
 
     if l[:1] == '#':             # TopHeaderLine starts with '#' character
-       return (TOP_HEADER_LINE, l[1:].split(None, 1))
+       return (TOP_HEADER_LINE, headerFields(l))
 
     if l[:1] == '!':             # SecondHeaderLine starts with '!' character
-       return (SECOND_HEADER_LINE, l[1:].split(None, 1))
+       return (SECOND_HEADER_LINE, headerFields(l))
 
                                  # pipe-separated fields with leading
                                  # and trailing whitespace removed
@@ -231,9 +239,8 @@ def actionStatus(state, nextState, record, fields):
    """ helper function to print state machine status for
        better error reporting.
    """
-   global lineNumber
    global stack
-   return "line " + str(lineNumber) + " state: " +  str(state) + " nextState: " + str(nextState) \
+   return "state: " +  str(state) + " nextState: " + str(nextState) \
         + " record: " + str(record) + "\n stack: " + str(stack) + " \nfields: " + str(fields)
 
 def errorAction(state, nextState, record, fields):
@@ -374,10 +381,9 @@ def dataAction(state, nextState, record, fields, action=adesutility.ElementStack
        if OK, puts data in XML ElementTree
    """
    global stack
-   global lineNumber
    global headerType
    if len(headerVals) < len(fields):
-      raise RuntimeError("Line " + str(lineNumber) + " Record Mismatch: " + str(len(headerVals)) + " fields expected " \
+      raise RuntimeError("Record Mismatch: " + str(len(headerVals)) + " fields expected " \
                          + " but " + str(len(fields)) + " fields found")
    #
    # open element of headerType using action argument
@@ -472,6 +478,8 @@ state = EMPTY_STATE # Initial State
 
 firstLine = True
 
+VERSION_LINE_MESSAGE = "first line of PSV must specify version, e.g., '#version=2017'"
+
 def parsePSV(parsedPSVLine):
    """ parsePSV  is a state machine for
        parsing PSV, validating PSV, and
@@ -480,7 +488,6 @@ def parsePSV(parsedPSVLine):
    """
    global state
    global stack
-   global lineNumber
    global firstLine
 
    parsedLine = parsePSVLine(parsedPSVLine)
@@ -499,12 +506,12 @@ def parsePSV(parsedPSVLine):
       firstLine = False
       l = parsedPSVLine.split('=')
       if len(l) != 2:
-        raise RuntimeError("first line of PSV must specify version, e.g., '#version=2017'")
+        raise RuntimeError(VERSION_LINE_MESSAGE)
       #
       # strip all white space
       #
       if (''.join(l[0].split()) != '#version') :
-        raise RuntimeError("first line of PSV must specify version, e.g., '#version=2017'")
+        raise RuntimeError(VERSION_LINE_MESSAGE)
       version_id = ''.join(l[1].split())
       # root node has no text or tail and one attribute
       stack = adesutility.ElementStack('ades', None, {'version':version_id} )
@@ -515,6 +522,13 @@ def parsePSV(parsedPSVLine):
    #print (state, record, nextState)
    fields = parsedLine[1]
    #print (fields)
+   if record == KEYWORD_RECORD_LINE:
+      # one value would overwrite the other (issue #106)
+      names = fields[:-1]  # the last is the record type
+      twice = sorted({name for name in names if names.count(name) > 1})
+      if twice:
+         raise RuntimeError("keyword header names a field more than once: "
+                            + ", ".join(twice))
    state = stateTransitions[state][record][1](state, nextState, record, fields)
    
 
@@ -560,11 +574,15 @@ def psvtoxml(psvfile, xmlfile, psvencoding="UTF-8", xmlencoding="UTF-8"):
       for line in f:
          try:
             lineNumber += 1
-            parsePSV(line[:-1])
-         except RuntimeError as e:
-            print (e)
+            parsePSV(line[:-1] if line.endswith("\n") else line)
+         except (RuntimeError, ValueError) as e:
+            # ValueError: lxml refuses an invalid element name ("# 123bad"),
+            # or text with characters that XML does not allow
+            print ("line " + str(lineNumber) + ": " + str(e))
             exit (-1)
-
+   if firstLine:  # the file has no version line, only blank lines or nothing
+      print ("PSV file is empty; " + VERSION_LINE_MESSAGE)
+      exit (-1)
 
    # Tested encodings: 'UTF-16' 'UTF-16LE' 'UTF-16BE' 'UCS-4' 'UTF32' 'UTF-32BE' 'UTF-32LE'
    #                   'LATIN1' 'ISO-LATIN-1' 'ISO-8859-1' 'ASCII' 'cp500' 'cp037' 'UTF-7'

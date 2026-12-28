@@ -62,8 +62,7 @@ def test_unpack_provID_examples(packed_provID, unpacked_provID):
 @pytest.mark.parametrize("packed_provID,unpacked_provID", provID_examples.items())
 def test_pack_provID_examples(packed_provID, unpacked_provID):
     packedID = packUtil.packTupleID((None, unpacked_provID, None))
-    packed_provID = packedID[5:]
-    assert(packed_provID == packed_provID)
+    assert packedID[5:] == packed_provID
 
 @pytest.mark.parametrize("packed_provID,unpacked_provID", comet_provID_examples.items())
 def test_unpack_comet_provID_examples(packed_provID, unpacked_provID):
@@ -74,8 +73,7 @@ def test_unpack_comet_provID_examples(packed_provID, unpacked_provID):
 @pytest.mark.parametrize("packed_provID,unpacked_provID", comet_provID_examples.items())
 def test_pack_comet_provID_examples(packed_provID, unpacked_provID):
     packedID = packUtil.packTupleID((None, unpacked_provID, None))
-    packed_provID = packedID[4:]
-    assert(packed_provID == packed_provID)
+    assert packedID[4:] == packed_provID
 
 @pytest.mark.parametrize("packed_permID,unpacked_permID", permID_examples.items())
 def test_unpack_permID_examples(packed_permID, unpacked_permID):
@@ -86,5 +84,41 @@ def test_unpack_permID_examples(packed_permID, unpacked_permID):
 @pytest.mark.parametrize("packed_permID,unpacked_permID", permID_examples.items())
 def test_pack_permID_examples(packed_permID, unpacked_permID):
     packedID = packUtil.packTupleID((unpacked_permID, None, None))
-    packed_permID = packedID[:5]
-    assert(packed_permID == packed_permID)
+    assert packedID[:len(packed_permID)] == packed_permID
+
+
+# Before 1925, the 1 at the start of the year is written A (issue #100).
+old_provID_examples = {
+    "A861 EA": "I61E00A",
+    "A899 CA": "I99C00A",
+    "A903 AA": "J03A00A",
+    "A924 YZ": "J24Y00Z",
+}
+
+
+@pytest.mark.parametrize("permID,packed_permID", [(None, "     "), ("433", "00433")])
+@pytest.mark.parametrize("provID,packed_provID", old_provID_examples.items())
+def test_old_style_provID(provID, packed_provID, permID, packed_permID):
+    packed = packed_permID + packed_provID
+    assert packUtil.packTupleID((permID, provID, None)) == packed
+    assert packUtil.unpackPackedID(packed) == (permID, provID, None)
+
+
+@pytest.mark.parametrize("packed_provID,unpacked_provID", [
+    ("J25A00A", "1925 AA"),  # the modern scheme starts in 1925
+    ("I61E01A", "1861 EA1"),  # the A-form has no number
+    ("J98SA8Q", "1998 SQ108"),
+])
+def test_unpack_keeps_the_modern_form_otherwise(packed_provID, unpacked_provID):
+    assert packUtil.unpackPackedID(" " * 5 + packed_provID)[1] == unpacked_provID
+
+
+def test_modern_form_before_1925_still_packs():
+    assert packUtil.packTupleID((None, "1861 EA", None)) == "     I61E00A"
+
+
+@pytest.mark.parametrize("provID", ["A861 EA1", "A761 EA", "A861 IA", "A861 E", "a861 EA"])
+def test_old_style_provID_must_match_the_schema(provID):
+    """OldProvIDType in adesmaster.xml: A[89]\\d{2} [A-HJ-Y][A-HJ-Z]"""
+    with pytest.raises(RuntimeError, match="invalid provID"):
+        packUtil.packTupleID((None, provID, None))
