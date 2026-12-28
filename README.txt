@@ -1,3 +1,9 @@
+17-Dec-2026 - Added writing in memory (issue #103, step 5).  See doc/python-api.md
+       # doc.to_xml() and doc.to_psv() return the text that psvtoxml and xmltopsv write.
+       #   to_psv() raises ades.AdesError, with the line, for what PSV cannot hold
+       # doc.updated() gives a document whose record numbers match a changed tree
+       # xmltopsv calls can now run in parallel threads.  Its output is unchanged
+
 17-Dec-2026 - Added convenience accessors (issue #103, step 4).  See doc/python-api.md
        # record.designation(), position_kind() and position_fields()
        # record.get_float(), get_decimal(), get_int() and get_time()

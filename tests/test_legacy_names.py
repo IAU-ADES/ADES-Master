@@ -1,10 +1,12 @@
 """The old internal names still work, as wrappers around the new parser and
 writers, and give the same results (issue #103)."""
 
+import io
+
 import pytest
 from lxml import etree
 
-from ades import psvtoxml, valutility
+from ades import adesutility, psvtoxml, valutility, xmltopsv
 from ades import valall, valgeneral, validate, valsubmit
 from golden_cases import INPUT_DIR
 
@@ -31,3 +33,20 @@ def test_validators_keep_their_imports():
     assert validate.validate_schema is valutility.validate_schema
     for module in (valsubmit, valgeneral, valall, validate):
         assert module.validate_xml_declaration is valutility.validate_xml_declaration
+
+
+@pytest.mark.parametrize("name", ["obs.xml", "obs_v2022.xml", "319.xml"])
+def test_xmltopsv_functions_print_what_xmltopsv_writes(name, tmp_path, monkeypatch):
+    out = tmp_path / "out.psv"
+    xmltopsv.xmltopsv(str(INPUT_DIR / name), str(out))
+    monkeypatch.setattr(xmltopsv, "encodedout", io.StringIO())
+    xmltopsv.processAdesElement(adesutility.readXML(str(INPUT_DIR / name)).getroot())
+    assert xmltopsv.encodedout.getvalue() == out.read_text(encoding="utf-8")
+
+
+def test_xmltopsv_keeps_its_tables():
+    allowed, required, formats = adesutility.getAdesTables()
+    assert (xmltopsv.allowedElementDict, xmltopsv.requiredElementDict, xmltopsv.psvFormatDict) == (
+        allowed, required, formats)
+    assert (xmltopsv.allowedObsDataSet, xmltopsv.allowedObsBlockSet, xmltopsv.allowedAdesSet) == (
+        set(allowed["obsData"]), set(allowed["obsBlock"]), set(allowed["ades"]))
