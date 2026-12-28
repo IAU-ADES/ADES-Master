@@ -30,6 +30,7 @@ encodedout = None
 import sys
 
 from ades import adesutility
+from ades._serial import serialized
 from ades.adesutility import applyPaddingAndJustification
 
 def setFromElementDictList(element):
@@ -313,6 +314,7 @@ allowedObsDataSet = setFromElementDictList('obsData')
 allowedObsBlockSet = setFromElementDictList('obsBlock')
 allowedAdesSet = setFromElementDictList('ades')
 
+@serialized  # keeps its state in module globals
 def xmltopsv(xmlfile, psvfile, psvencoding="UTF-8"):
    global encodedout
    inputTree = adesutility.readXML(xmlfile)

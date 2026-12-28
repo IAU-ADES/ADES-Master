@@ -20,6 +20,7 @@ from ades import adesutility
 from ades import packUtil
 from ades import sexVals
 from ades import convertutility
+from ades._serial import serialized
 
 #
 # ignore blanks lines everywhere
@@ -1008,6 +1009,7 @@ def splitRadar(fname, input_encoding='utf-8'):
    lineNumber -= 1 # line number at end should be last line
 
 #---------------------------------------------------------------------------
+@serialized  # keeps its state in module globals
 def mpc80coltoxml(inmpcfile, outxmlfile, nosplit=False, input_encoding='utf-8', output_encoding='utf-8', submission=False):
    global _submission_mode
    _submission_mode = submission

@@ -25,14 +25,14 @@ import sys
 
 from ades import adesutility
 from ades import convertutility
+from ades.errors import AdesError
 
 
-#
-# read in allowedElementDict, requiredELementDict,  and psvFormatDict
-# psvFormatDict is not used by this conversion
-#
-(allowedElementDict, requiredElementDict, psvFormatDict) = \
-                                           adesutility.getAdesTables()
+def __getattr__(name):
+   """ allowedElementDict and the other tables, which this module used to load at import """
+   if name in adesutility.TABLES:
+      return getattr(adesutility, name)
+   raise AttributeError("module " + repr(__name__) + " has no attribute " + repr(name))
 
 
 
@@ -116,6 +116,7 @@ def parsePSVLine(line):
           DataRecord:
             returns (DATA_RECORD_LINE, [<fields>])
     """
+    (allowedElementDict, requiredElementDict, psvFormatDict) = adesutility.getAdesTables()
     l = line.strip()  # strip leading and trailing whitespace
 
     if len(l) == 0:              # empty ines
@@ -222,209 +223,177 @@ def parsePSVLine(line):
 
 
 #
-# State tables, actions, and global variables
-#
-# Notice there is some global communication
-#   headerVals is the list of PSV header names in order
-#
-headerVals = []   # communication of header anmes
-
-
-
-
-#
 # State machine actions
 #
-def actionStatus(state, nextState, record, fields):
+def actionStatus(parser, state, nextState, record, fields):
    """ helper function to print state machine status for
        better error reporting.
    """
-   global stack
-   return "state: " +  str(state) + " nextState: " + str(nextState) \
-        + " record: " + str(record) + "\n stack: " + str(stack) + " \nfields: " + str(fields)
+   return "state: " + str(state) + " nextState: " + str(nextState) \
+        + " record: " + str(record) + "\n stack: " + str(parser.stack) + " \nfields: " + str(fields)
 
-def errorAction(state, nextState, record, fields):
+def errorAction(parser, state, nextState, record, fields):
    """ errorAction raises exceptions on error conditions
    """
-   raise RuntimeError("ILLEGAL " + actionStatus(state, nextState, record, fields))
+   raise RuntimeError("ILLEGAL " + actionStatus(parser, state, nextState, record, fields))
 
 
-def firstObsBlockAction(state, nextState, record, fields):
+def firstObsBlockAction(parser, state, nextState, record, fields):
    """ firstObsBlockAction Inserts new obsBlock and obsContext object 
        and adds the first obsContext element to it.
    """
    #
    # clear any old headerType since this a new obsBlock
    #
-   global stack
-   global headerType
-   headerType = None
+   parser.headerType = None
    #
    # put in obsBlock
    #
-   stack.addPush('obsBlock')
+   parser.stack.addPush('obsBlock')
    #
    # make new ObservationContext node
    # set stack to obsContext node; must be top
    #
-   stack.addPush('obsContext')
+   parser.stack.addPush('obsContext')
    # 
    # make new fields[0] node with fields[1] data 
    # append new node to stack top level
    #
-   return obsContextAction(state, nextState, record, fields, action=adesutility.ElementStack.addPush)
+   return obsContextAction(parser, state, nextState, record, fields, action=adesutility.ElementStack.addPush)
 
 
-def closeObsBlockOpenObsBlockAction(state, nextState, record, fields):
+def closeObsBlockOpenObsBlockAction(parser, state, nextState, record, fields):
    """ closeObsBlockOpenObsBlockAction closes an obsBlock and opens
        a new obsBlock
    """
-   global stack
-   global headerType
-   headerType = None
-   stack.pop() # close last element (optical/offset/occultation/radar)
-   stack.pop() # close obsData
-   stack.pop() # close obsBlock
-   return firstObsBlockAction(state, nextState, record, fields)
+   parser.headerType = None
+   parser.stack.pop() # close last element (optical/offset/occultation/radar)
+   parser.stack.pop() # close obsData
+   parser.stack.pop() # close obsBlock
+   return firstObsBlockAction(parser, state, nextState, record, fields)
 
 
-def closeDataOpenObsBlockAction(state, nextState, record, fields):
+def closeDataOpenObsBlockAction(parser, state, nextState, record, fields):
    """ closeObsBlockOpenObsBlockAction closes an obsBlock and opens
        a new obsBlock
    """
-   global stack
-   stack.pop() # close last data element (optical/offset/occultation/radar)
-   return firstObsBlockAction(state, nextState, record, fields)
+   parser.stack.pop() # close last data element (optical/offset/occultation/radar)
+   return firstObsBlockAction(parser, state, nextState, record, fields)
 
-def obsContextAction(state, nextState, record, fields, action=adesutility.ElementStack.addPopPush):
+def obsContextAction(parser, state, nextState, record, fields, action=adesutility.ElementStack.addPopPush):
    """ obsContextAction Inserts next first-level item into XML obsContext
    """
-   global stack
    #
    # create regular new node  -- may or may not have children.
    # PopPush closes old node
    #
    if (len(fields) < 2):  # may not have text -- don't crash 
-      action(stack, fields[0], None)
+      action(parser.stack, fields[0], None)
    else:
-      action(stack, fields[0], fields[1])
+      action(parser.stack, fields[0], fields[1])
    return nextState
 
-def subObsContextAction(state, nextState, record, fields):
+def subObsContextAction(parser, state, nextState, record, fields):
    """ subObsContextAction Inserts secondLevel item into XML obsContext.  Must
        be after some obsContext item
    """
-   global stack
    # make new fields[0] node with fields[1] data to top of stack node
-   ###print ("sublevel node added to tree", fields[0], 'is', fields[1])
    if (len(fields) < 2):  # may not have text -- don't crash 
-      stack.add(fields[0], None)
+      parser.stack.add(fields[0], None)
    else:
-      stack.add(fields[0], fields[1])
+      parser.stack.add(fields[0], fields[1])
 
    return nextState
 
-def keywordHeaderAction(state, nextState, record, fields):
+def keywordHeaderAction(parser, state, nextState, record, fields):
    """ keywordHeaderAction stores keyword header in headerVals
        No elements are added in this method; the keyword
        header will be written by the first DataAction routine
    """
-   global headerType
-   global headerVals
-   headerVals = fields[:-1] # tag is the last element
-   ###print ("keyword header found.  Verify type ")
+   parser.headerVals = fields[:-1] # tag is the last element
    #
    #  Need to check if match has changed from one header
    #    to another, since the obsBlock must be
    #    all of the same type.
    #
-   oldHeaderType = headerType
-   headerType = fields[-1] # found by parser
-   if oldHeaderType and (headerType != oldHeaderType):
+   oldHeaderType = parser.headerType
+   parser.headerType = fields[-1] # found by parser
+   if oldHeaderType and (parser.headerType != oldHeaderType):
       raise RuntimeError(
                "Only one header type allowed per obsBlock: " + 
-               headerType + " vs. " + oldHeaderType 
+               parser.headerType + " vs. " + oldHeaderType
             )
    return nextState
 
-def openDataKeywordHeaderAction(state, nextState, record, fields):
+def openDataKeywordHeaderAction(parser, state, nextState, record, fields):
    """ pop stack to close last Data element and then
        update haederType and headervals
    """
-   global stack
-   global headerType
-   global headerVals
-   headerVals = fields[:-1] # tag is the last element
-   headerType = fields[-1]   # tag is the last element
+   parser.headerVals = fields[:-1] # tag is the last element
+   parser.headerType = fields[-1]   # tag is the last element
    return nextState
 
-def closeDataKeywordHeaderAction(state, nextState, record, fields):
+def closeDataKeywordHeaderAction(parser, state, nextState, record, fields):
    """ pop stack to close last Data element and then
        update haederType and headervals
    """
-   global stack
-   stack.pop()
-   return openDataKeywordHeaderAction(state, nextState, record, fields)
+   parser.stack.pop()
+   return openDataKeywordHeaderAction(parser, state, nextState, record, fields)
 
-def closeObsBlockKeywordHeaderAction(state, nextState, record, fields):
+def closeObsBlockKeywordHeaderAction(parser, state, nextState, record, fields):
    """ closeObsBlockKeywordHeaderAction closes an obsBlock and reads
        a new keyword header to open data
    """
-   global stack
-   stack.pop() # close last element (optical/offset/occultation/radar)
-   stack.pop() # close obsData
-   stack.pop() # close obsBlock
-   return openDataKeywordHeaderAction(state, nextState, record, fields)
+   parser.stack.pop() # close last element (optical/offset/occultation/radar)
+   parser.stack.pop() # close obsData
+   parser.stack.pop() # close obsBlock
+   return openDataKeywordHeaderAction(parser, state, nextState, record, fields)
 
-def dataAction(state, nextState, record, fields, action=adesutility.ElementStack.addPopPush):
+def dataAction(parser, state, nextState, record, fields, action=adesutility.ElementStack.addPopPush):
    """ dataAction checks to see if lengths match.  (maybe shorter is OK?)
        if OK, puts data in XML ElementTree
    """
-   global stack
-   global headerType
-   if len(headerVals) < len(fields):
-      raise RuntimeError("Record Mismatch: " + str(len(headerVals)) + " fields expected " \
-                         + " but " + str(len(fields)) + " fields found")
+   if len(parser.headerVals) < len(fields):
+      raise RuntimeError("Record Mismatch: " + str(len(parser.headerVals)) + " fields expected " \
+                      + " but " + str(len(fields)) + " fields found")
    #
    # open element of headerType using action argument
    #
-   action(stack, headerType) 
+   action(parser.stack, parser.headerType)
 
    #
    # add elements in right order for headerType
    #    first make a dict by using zip to make tuples
    #    zip truncates if fewer fields than headers
-   d = dict(zip(headerVals, fields)) 
+   d = dict(zip(parser.headerVals, fields))
    #
    # now make extend data element in proper order
    #
    # first make a list of all found items in proper order
    #
-   things = [item for item in allowedElementDict[headerType] if item in d and d[item] != '']
+   allowedElementDict = adesutility.getAdesTables()[0]
+   things = [item for item in allowedElementDict[parser.headerType] if item in d and d[item] != '']
    #
    # then extend the to ElementStack element
    #
-   #for item in things:
-   #   stack.add(item, d[item])
    elements = adesutility.makeElementList( [ (item, d[item]) for item in things ] )
-   stack.addElementList(elements)
+   parser.stack.addElementList(elements)
 
    return nextState
 
 
-def firstObsDataAction(state, nextState, record, fields):
+def firstObsDataAction(parser, state, nextState, record, fields):
    """ firstObsDataAction same as dataAction except closes obsContext first
    """
-   global stack
-   stack.pop()   # close last element in obsContext
-   stack.pop()   # close obsContext
-   stack.addPush("obsData")
-   return dataAction(state, nextState, record, fields, action=adesutility.ElementStack.addPush)
+   parser.stack.pop()   # close last element in obsContext
+   parser.stack.pop()   # close obsContext
+   parser.stack.addPush("obsData")
+   return dataAction(parser, state, nextState, record, fields, action=adesutility.ElementStack.addPush)
 
-def firstDataAction(state, nextState, record, fields):
+def firstDataAction(parser, state, nextState, record, fields):
    """ firstObsDataAction same as dataAction except it uses addPush instead of addPopPush
    """
-   return dataAction(state, nextState, record, fields, action=adesutility.ElementStack.addPush)
+   return dataAction(parser, state, nextState, record, fields, action=adesutility.ElementStack.addPush)
 
 
 #
@@ -474,63 +443,107 @@ stateTransitions = {
    },
 }
 
-state = EMPTY_STATE # Initial State
-
-firstLine = True
-
 VERSION_LINE_MESSAGE = "first line of PSV must specify version, e.g., '#version=2017'"
 
-def parsePSV(parsedPSVLine):
-   """ parsePSV  is a state machine for
-       parsing PSV, validating PSV, and
-       creating corresponding XML
+#
+# PSVParser holds the state of the state machine.  Each conversion uses a
+# new one, so one process can call psvtoxml() many times.
+#
+class PSVParser(object):
+   """ PSVParser converts PSV lines into an ADES XML tree.
 
+       Pass the lines of one PSV file to feed(), one at a time.  Then
+       call finish() to get the tree.  Both raise ades.AdesError, with
+       the number of the PSV line, on an error.
    """
-   global state
-   global stack
-   global firstLine
 
-   parsedLine = parsePSVLine(parsedPSVLine)
-    
-   if not parsedLine:  # ignore blank lines
-      return;  
+   def __init__(self):
+      self.state = EMPTY_STATE
+      self.stack = None          # ElementStack, created from the version line
+      self.headerType = None     # record type of the current keyword header
+      self.headerVals = []       # field names of the current keyword header
+      self.lineNumber = 0
 
-   #
-   # first non-blank line must be "#version=2017"
-   #
-   # stuff the attribute into the first node here as well
-   # so we can have all this in one place if we want to
-   # find things in the future.
-   #
-   if (firstLine):
+   def feed(self, line):
+      """ feed(line) parses the next line of the PSV file """
+      self.lineNumber += 1
+      try:
+         self._parse(line)
+      except (RuntimeError, ValueError) as e:
+         # ValueError: lxml refuses an invalid element name ("# 123bad"),
+         # or text with characters that XML does not allow
+         raise AdesError(str(e), line=self.lineNumber) from e
+
+   def finish(self):
+      """ finish() returns the XML tree """
+      if self.stack is None:
+         raise AdesError("PSV file is empty; " + VERSION_LINE_MESSAGE)
+      return self.stack.takeTreeAndClear()
+
+   def _parse(self, line):
+      parsedLine = parsePSVLine(line)
+
+      if not parsedLine:  # ignore blank lines
+         return
+
+      #
+      # first non-blank line must be "#version=2017"
+      #
+      # stuff the attribute into the first node here as well
+      # so we can have all this in one place if we want to
+      # find things in the future.
+      #
+      if self.stack is None:
+         l = line.split('=')
+         #
+         # strip all white space
+         #
+         if len(l) != 2 or ''.join(l[0].split()) != '#version':
+            raise RuntimeError(VERSION_LINE_MESSAGE)
+         version_id = ''.join(l[1].split())
+         # root node has no text or tail and one attribute
+         self.stack = adesutility.ElementStack('ades', None, {'version': version_id})
+         return
+
+      (record, fields) = parsedLine
+      (nextState, action) = stateTransitions[self.state][record]
+      if record == KEYWORD_RECORD_LINE:
+         # one value would overwrite the other (issue #106)
+         names = fields[:-1]  # the last is the record type
+         twice = sorted({name for name in names if names.count(name) > 1})
+         if twice:
+            raise RuntimeError("keyword header names a field more than once: "
+                               + ", ".join(twice))
+      self.state = action(self, self.state, nextState, record, fields)
+
+
+#
+# Backward compatibility: do not remove.
+#
+# Before PSVParser, code called parsePSV(line) for each line, and the state
+# was in these module variables.  Code outside this package may still do
+# this.  Set firstLine = True before the first line of each file, and get
+# the tree with stack.takeTreeAndClear().  Two threads must not do this at
+# the same time.  tests/test_legacy_names.py checks these names.
+#
+firstLine = True
+state = EMPTY_STATE
+stack = None
+headerVals = []
+lineNumber = 0
+_legacyParser = None
+
+def parsePSV(parsedPSVLine):
+   """ parsePSV(line) passes the line to one shared PSVParser """
+   global firstLine, state, stack, headerVals, lineNumber, _legacyParser
+   if firstLine:
       firstLine = False
-      l = parsedPSVLine.split('=')
-      if len(l) != 2:
-        raise RuntimeError(VERSION_LINE_MESSAGE)
-      #
-      # strip all white space
-      #
-      if (''.join(l[0].split()) != '#version') :
-        raise RuntimeError(VERSION_LINE_MESSAGE)
-      version_id = ''.join(l[1].split())
-      # root node has no text or tail and one attribute
-      stack = adesutility.ElementStack('ades', None, {'version':version_id} )
-      return
-
-   record = parsedLine[0]
-   nextState = stateTransitions[state][record][0]
-   #print (state, record, nextState)
-   fields = parsedLine[1]
-   #print (fields)
-   if record == KEYWORD_RECORD_LINE:
-      # one value would overwrite the other (issue #106)
-      names = fields[:-1]  # the last is the record type
-      twice = sorted({name for name in names if names.count(name) > 1})
-      if twice:
-         raise RuntimeError("keyword header names a field more than once: "
-                            + ", ".join(twice))
-   state = stateTransitions[state][record][1](state, nextState, record, fields)
-   
+      _legacyParser = PSVParser()
+   try:
+      _legacyParser.feed(parsedPSVLine)
+   finally:
+      (state, stack) = (_legacyParser.state, _legacyParser.stack)
+      (headerVals, lineNumber) = (_legacyParser.headerVals, _legacyParser.lineNumber)
 
 
 #
@@ -568,26 +581,22 @@ def parsePSV(parsedPSVLine):
 #
 # Main routine
 def psvtoxml(psvfile, xmlfile, psvencoding="UTF-8", xmlencoding="UTF-8"):
+   """ psvtoxml(psvfile, xmlfile, psvencoding, xmlencoding)
 
+       Converts the PSV file psvfile to the XML file xmlfile.
+
+       Raises ades.AdesError, with the number of the PSV line, if it
+       cannot convert psvfile.
+   """
+   parser = PSVParser()
    with open(psvfile, encoding=psvencoding) as f:
-      lineNumber = 0
       for line in f:
-         try:
-            lineNumber += 1
-            parsePSV(line[:-1] if line.endswith("\n") else line)
-         except (RuntimeError, ValueError) as e:
-            # ValueError: lxml refuses an invalid element name ("# 123bad"),
-            # or text with characters that XML does not allow
-            print ("line " + str(lineNumber) + ": " + str(e))
-            exit (-1)
-   if firstLine:  # the file has no version line, only blank lines or nothing
-      print ("PSV file is empty; " + VERSION_LINE_MESSAGE)
-      exit (-1)
+         parser.feed(line[:-1] if line.endswith('\n') else line)
 
    # Tested encodings: 'UTF-16' 'UTF-16LE' 'UTF-16BE' 'UCS-4' 'UTF32' 'UTF-32BE' 'UTF-32LE'
    #                   'LATIN1' 'ISO-LATIN-1' 'ISO-8859-1' 'ASCII' 'cp500' 'cp037' 'UTF-7'
    #                   'windows-1252'
-   treeTop = stack.takeTreeAndClear()
+   treeTop = parser.finish()
    treeTop.write(xmlfile, pretty_print=True, xml_declaration=True, encoding=xmlencoding)
 
 def main():
@@ -599,7 +608,11 @@ def main():
    # create callable
    call = lambda i, o : psvtoxml(i, o, psvencoding=args.input_encoding, xmlencoding=args.output_encoding)
    # call function with filename arguments
-   convertutility.call_with_files(call, args)
+   try:
+      convertutility.call_with_files(call, args)
+   except AdesError as e:
+      print (e)
+      sys.exit(-1)
 
 
 #----------------------------------------------------

@@ -15,6 +15,7 @@ from ades import adesutility
 from ades import packUtil
 from ades import sexVals
 from ades import convertutility
+from ades._serial import serialized
 
 
 def setFromElementDictList(element, allowedElementDict):
@@ -537,8 +538,22 @@ def processObsContext(element):
 
 # ----------------------------------------------------------------------
 # Main routine
-def xmltompc80col(xmlfile, mpcencdoing="utf-8"):
+@serialized  # keeps its state in module globals
+def xmltompc80col(xmlfile, mpcencdoing="utf-8", mpcfile=None):
+    """xmltompc80col(xmlfile, mpcencdoing="utf-8", mpcfile=None)
+
+    Converts the ADES XML file xmlfile to MPC 80-column format, in mpcfile.
+    If mpcfile is None, it writes to the open file encodedout, a module
+    variable that the caller must set first, as before mpcfile existed.
+    """
     global encodedout
+    if mpcfile is not None:
+        previous = globals().get("encodedout")
+        try:
+            with open(mpcfile, "w", encoding=mpcencdoing) as encodedout:
+                return xmltompc80col(xmlfile)
+        finally:
+            encodedout = previous
     #
     # read in allowedElementDict, requiredElementDict  and psvFormatDict
     #
@@ -598,9 +613,7 @@ def main():
 
     # create callable
     def call(i, o):
-        global encodedout
-        with open(o, "w", encoding=args.output_encoding) as encodedout:
-            xmltompc80col(i)
+        xmltompc80col(i, args.output_encoding, mpcfile=o)
 
     # call function with filename arguments
     convertutility.call_with_files(call, args)

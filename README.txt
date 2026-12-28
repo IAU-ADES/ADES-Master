@@ -1,3 +1,17 @@
+17-Dec-2026 - Made the package safe to call as a library (issue #103, step 1)
+       # The output of the commands does not change
+       # Requires Python 3.9 or later
+       # Bad input raises ades.AdesError (a RuntimeError), which gives the line
+       #   with the problem.  The package no longer exits the process
+       # Validators (valsubmit, valgeneral, valall, validate) return a ValidationResult
+       #   (ok, errors, has_xml_declaration).  With report=False, they do not print or
+       #   write <schema_name>.file.  The default is unchanged
+       # Each thread builds each schema once.  The ADES tables are read on first use
+       # psvtoxml keeps its state in a new PSVParser for each file.  parsePSV() and
+       #   the module variables it used still work, as wrappers around a PSVParser
+       # xmltompc80col takes an mpcfile argument.  mpc80coltoxml, xmltompc80col and
+       #   xmltopsv keep their state in module globals, so they run one call at a time
+
 17-Dec-2026 - Fixes to psvtoxml, xmltompc80col and mpc80coltoxml (issue #103, step 1)
        # psvtoxml: each error names its line ("line 20: Record Mismatch: ...").
        #   psvtoxml now reports an empty file, a row with too many fields and a
