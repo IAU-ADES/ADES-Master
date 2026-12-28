@@ -1,3 +1,7 @@
+iau-ades: the reference software for the IAU Astrometry Data Exchange Standard (ADES)
+       # Start with doc/getting-started.md.  doc/python-api.md is the full guide to Python
+       # The change log follows, newest first
+
 18-Dec-2026 - Package hygiene.  Every module, function, command and data file is where it was
        # Semantic versioning from 1.0.0: see VERSIONING.md
        # iau-ades no longer installs json5 and pyyaml, which it never used.  Code that
